@@ -1,8 +1,8 @@
 // Draws rooms to a PNG without opening the app: npm run preview -- out.png <room id> [more ids]
 import { writeFileSync } from 'node:fs';
 import { encodePng } from 'robofolks/png';
-import { render } from './ui/iso.js';
-import { ROOM, THEMED, build } from './ui/rooms.js';
+import { render } from './src/ui/iso.js';
+import { ROOM, THEMED, build } from './src/ui/rooms.js';
 
 const [out, ...ids] = process.argv.slice(2);
 if (!out?.endsWith('.png') || !ids.length) throw new Error('Usage: npm run preview -- out.png <room id> [more ids]');

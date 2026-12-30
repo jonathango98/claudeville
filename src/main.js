@@ -243,13 +243,13 @@ async function remove(key) {
 // ---- Updates ----
 
 const run = promisify(execFile);
-const SOURCE = join(import.meta.dirname, '../../../../../..'); // the project folder, seen from inside dist/*/Claudeville.app
+const SOURCE = join(import.meta.dirname, '../../../../../../..'); // the project folder, seen from inside dist/*/Claudeville.app
 
 // Whether the source changed after this app was built.
 function stale() {
   if (!existsSync(join(SOURCE, 'build.js'))) return false; // moved out of dist
   const built = statSync(join(import.meta.dirname, 'main.js')).mtimeMs;
-  return ['', 'ui'].some(dir => readdirSync(join(SOURCE, dir))
+  return ['', 'src', 'src/ui'].some(dir => readdirSync(join(SOURCE, dir))
     .some(f => /\.(c?js|json|css|html)$/.test(f) && statSync(join(SOURCE, dir, f)).mtimeMs > built));
 }
 

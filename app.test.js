@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyOverdue, parseLimits, roomDir, roomOf, tagsFor, view } from './sessions.js';
-import { rowsFor } from './ui/limits.js';
-import { clearOf, middle, render, route } from './ui/iso.js';
-import { ROOM, TAGS, THEMED, build, frame, layout, move, raise } from './ui/rooms.js';
+import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyOverdue, parseLimits, roomDir, roomOf, tagsFor, view } from './src/sessions.js';
+import { rowsFor } from './src/ui/limits.js';
+import { clearOf, middle, render, route } from './src/ui/iso.js';
+import { ROOM, TAGS, THEMED, build, frame, layout, move, raise } from './src/ui/rooms.js';
 
 const PROJECTS = config.projects;
 const using = (t, settings) => { configure(cleanSettings(settings)); t.after(() => configure(cleanSettings())); };

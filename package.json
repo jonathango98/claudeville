@@ -10,13 +10,13 @@
     "node": ">=22.12.0"
   },
   "type": "module",
-  "main": "main.js",
+  "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test",
     "app": "node build.js",
     "preview": "node preview.js",
-    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && ([ -e ui/mine.js ] || cp ui/mine.example.js ui/mine.js)"
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && ([ -e src/ui/mine.js ] || cp src/ui/mine.example.js src/ui/mine.js)"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.11.0",

@@ -67,7 +67,7 @@ Then choose **Claudeville → Refresh**.
 
 ## Design your own rooms
 
-Add rooms to `ui/mine.js`, which is created by `npm install` and ignored by git. Use the `'.'` room in `ui/rooms.js` as an example, and find ready-made furniture in `ui/kit.js`.
+Add rooms to `src/ui/mine.js`, which is created by `npm install` and ignored by git. Use the `'.'` room in `src/ui/rooms.js` as an example, and find ready-made furniture in `src/ui/kit.js`.
 
 Preview a room without opening the app:
 

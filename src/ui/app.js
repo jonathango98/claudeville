@@ -1,6 +1,6 @@
-import { FitAddon } from '../node_modules/@xterm/addon-fit/lib/addon-fit.mjs';
-import { WebLinksAddon } from '../node_modules/@xterm/addon-web-links/lib/addon-web-links.mjs';
-import { Terminal } from '../node_modules/@xterm/xterm/lib/xterm.mjs';
+import { FitAddon } from '../../node_modules/@xterm/addon-fit/lib/addon-fit.mjs';
+import { WebLinksAddon } from '../../node_modules/@xterm/addon-web-links/lib/addon-web-links.mjs';
+import { Terminal } from '../../node_modules/@xterm/xterm/lib/xterm.mjs';
 import { createHouse } from './house.js';
 import { drawLimits } from './limits.js';
 

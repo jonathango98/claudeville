@@ -1,4 +1,4 @@
-import { FOLK_TICK_MS, eachFolkRect, eachGlyphRect, folkColors, folkFrame, folkTraits, folkWalkFrame } from '../node_modules/robofolks/src/core.js';
+import { FOLK_TICK_MS, eachFolkRect, eachGlyphRect, folkColors, folkFrame, folkTraits, folkWalkFrame } from '../../node_modules/robofolks/src/core.js';
 import { SPACE, clearOf, middle, play, rgb, route } from './iso.js';
 import { ROOM, build, colorOf, frame, layout, move, nearest, places, raise } from './rooms.js';
 

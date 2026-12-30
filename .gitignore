@@ -6,4 +6,4 @@ dist/
 !.env.example
 .serena/
 .claude/
-ui/mine.js
+mine.js

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>Claudeville</title>
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="land">
+  <canvas id="canvas" aria-hidden="true"></canvas>
+  <header class="bar">
+    <p id="counts"></p>
+    <button id="fit" hidden>Fit</button>
+    <button id="new">New</button>
+  </header>
+  <ul id="list" aria-label="Sessions"></ul>
+  <button id="add" hidden>New bot</button>
+  <p id="empty">Loading</p>
+  <canvas id="limits" role="img" hidden></canvas>
+  <button id="message" role="status" title="Dismiss" hidden></button>
+</main>
+<section id="panel" aria-label="Conversation" hidden>
+  <header class="bar">
+    <h1 id="title"></h1>
+    <span id="project"></span>
+    <button id="remove">End session</button>
+    <button id="close">Close</button>
+  </header>
+  <div id="term"></div>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>

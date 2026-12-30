@@ -1,0 +1,208 @@
+import { execFile } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { promisify } from 'node:util';
+import { FOLDERS, MOVED, WORK } from './ui/mine.js';
+import { THEMED } from './ui/rooms.js';
+
+const run = promisify(execFile);
+export const IDLE_MIN = 10;
+export const SLEEP_MIN = 30;
+export const HOME = homedir();
+export const NO_CLAUDE = 'Install Claude Code';
+export let PROJECTS = join(HOME, 'projects');
+export function setProjects(dir) {
+  PROJECTS = dir;
+  described.clear(); // the same room names now mean other folders
+}
+const WORK_CONFIG = WORK && join(HOME, WORK.config);
+
+// The work account inside its folder, the personal one elsewhere.
+export const inWork = dir => Boolean(WORK) && `${dir}/`.startsWith(`${join(PROJECTS, WORK.folder)}/`);
+export function envFor(work) {
+  const env = { ...process.env };
+  if (WORK) delete env.CLAUDE_CONFIG_DIR;
+  if (work) env.CLAUDE_CONFIG_DIR = WORK_CONFIG;
+  return env;
+}
+
+const claude = (args, work) => run('claude', args, { env: envFor(work), cwd: HOME, timeout: 20_000, maxBuffer: 1 << 24 });
+
+const accounts = () => (WORK && existsSync(WORK_CONFIG) ? [false, true] : [false]);
+const own = new Set(); // processes started here to read limits, which Claude lists as sessions
+
+export async function listSessions(previous) {
+  let error;
+  const lists = await Promise.all(accounts().map(async work => {
+    try {
+      const { stdout } = await claude(['agents', '--json', '--all'], work);
+      return JSON.parse(stdout).filter(s => !own.has(s.pid)).map(s => ({ ...s, work, key: s.id ?? s.sessionId ?? String(s.pid) }));
+    } catch (e) {
+      error = e.code === 'ENOENT' ? NO_CLAUDE : `Could not list ${WORK ? (work ? 'work ' : 'personal ') : ''}sessions: ${e.message}`;
+      return previous.filter(s => s.work === work);
+    }
+  }));
+  return { sessions: lists.flat(), error };
+}
+
+// Percent used of the 5-hour and 7-day limits, from the text `/usage` prints. That command uses no tokens.
+export function parseLimits(text) {
+  const used = label => { const m = text.match(new RegExp(`^Current ${label}: ([\\d.]+)% used`, 'm')); return m ? +m[1] : undefined; };
+  return { day: used('session'), week: used('week \\(all models\\)') };
+}
+
+export const readLimits = () => Promise.all(accounts().map(async work => {
+  const name = work ? 'Work' : WORK ? 'Personal' : 'Claude';
+  try {
+    const running = claude(['-p', '/usage', '--no-session-persistence', '--strict-mcp-config', '--settings', '{"disableAllHooks":true}'], work);
+    const { pid, stdin } = running.child;
+    own.add(pid);
+    stdin.end(); // or claude waits for input
+    // A listing already under way can still name the process after it exits.
+    try { return { name, ...parseLimits((await running).stdout) }; } finally { setTimeout(() => own.delete(pid), 60_000).unref(); }
+  } catch (e) {
+    console.error(e);
+    return { name };
+  }
+}));
+
+export const removeSession = s => claude(['rm', s.id], s.work);
+export const stopSession = s => claude(['stop', s.id], s.work);
+
+export async function listProcesses() {
+  const { stdout } = await run('/bin/ps', ['-axww', '-o', 'pid=,ppid=,command='], { timeout: 20_000, maxBuffer: 1 << 26 });
+  return stdout.split('\n').map(line => line.match(/^\s*(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean)
+    .map(([, pid, ppid, command]) => ({ pid: +pid, ppid: +ppid, command }));
+}
+
+export const projectDir = s => s.cwd.replace(/\/\.claude\/worktrees\/.*$/, '');
+
+// The project a folder belongs to: its place in the projects folder, or the folder itself when it lives elsewhere.
+export function roomOf(dir) {
+  const rel = relative(PROJECTS, dir);
+  if (!rel) return '.';
+  if (isAbsolute(rel) || rel.split(sep)[0] === '..') return dir;
+  const [top, sub] = rel.split(sep);
+  return sub && FOLDERS.includes(top) ? `${top}/${sub}` : MOVED[top] ?? top;
+}
+
+export const roomDir = id => resolve(PROJECTS, id);
+
+// What a project's folder holds, for furnishing a room nobody designed.
+const SIGNS = {
+  robot: /^(urdf|package\.xml|robot.*|colcon.*|worlds|webots.*)$|robot|gym/i,
+  video: /\.(mp4|mov|webm)$|^(footage|remotion\.config\..*)$/i,
+  data: /\.(csv|parquet|db|sqlite|mcap|hdf5|ipynb)$|^(data|datasets?|checkpoints)$/i,
+  web: /^(package\.json|index\.html)$/i,
+};
+export function tagsFor(names) {
+  return Object.keys(SIGNS).filter(tag => names.some(name => SIGNS[tag].test(name)));
+}
+
+// One room for each project with a session: designed ones first, in their usual order, then the rest.
+const described = new Map();
+export function listRooms(sessions) {
+  const used = new Set(sessions.map(s => roomOf(projectDir(s))).sort());
+  return [...THEMED.filter(id => used.has(id)), ...[...used].filter(id => !THEMED.includes(id))].map(id => {
+    if (!described.has(id)) {
+      const dir = roomDir(id);
+      let names = [];
+      if (!THEMED.includes(id)) try { names = readdirSync(dir); } catch { /* deleted folder: the plain room will do */ }
+      described.set(id, { id, name: basename(dir), tags: tagsFor(names) });
+    }
+    return described.get(id);
+  });
+}
+
+export function kind(s) {
+  if (s.status === 'waiting' || s.state === 'blocked') return 'needs';
+  if (s.status === 'busy' || s.state === 'working') return 'active';
+  return 'waiting';
+}
+
+// How its robot acts. The house adds the short reactions: surprised, thinking.
+export function moodOf(s, overdue, finished) {
+  const k = kind(s);
+  if (s.state === 'failed' && k === 'waiting') return 'destroyed';
+  if (k === 'needs') return overdue ? 'angry' : s.state === 'blocked' && s.status !== 'waiting' ? 'confused' : k; // blocked: it asked you something
+  return k === 'waiting' && finished && s.status ? 'celebrate' : k; // no status: asleep
+}
+
+// Claude runs commands in a shell, and starts its servers directly. Anything unrecognized counts as work.
+const SHELL = /^(\S*\/)?(ba|z|da|fi|k)?sh\s/;
+const SERVER = /mcp|lsp|language-?server/i;
+const HELPER = /^caffeinate -i -t \d+$|^\/bin\/sh -c exec 3<&0; .* fsmonitor--daemon run$/;
+const harmless = command => HELPER.test(command) || (!SHELL.test(command) && SERVER.test(command));
+
+function attached(s, sessions, processes) {
+  return processes.some(({ command }) => {
+    // The agents screen can have any session open.
+    if (/^(\S*\/)?claude agents\b(?!.* --json)/.test(command)) return true;
+    const target = command.match(/^(?:\S*\/)?claude(?: -\S+)* attach (.+)$/)?.[1].trim().toLowerCase();
+    if (!target) return false;
+    const hit = x => Boolean(x.id && target.startsWith(x.id)) || Boolean(x.id?.startsWith(target)) || Boolean(x.name?.toLowerCase().includes(target));
+    return hit(s) || !sessions.some(hit); // an unknown target could be this one
+  });
+}
+
+// Whether a session can be stopped to free its memory without interrupting anything.
+export function canSleep(s, { sessions, processes, quiet, now, openKey, stuck }) {
+  if (!s.id || s.status !== 'idle' || s.state !== 'done' || s.key === openKey || stuck.has(s.key)) return false;
+  const since = quiet.get(s.key)?.since;
+  if (since === undefined || now - since < SLEEP_MIN * 60_000) return false;
+  return processes.some(p => p.pid === s.pid)
+    && processes.every(p => p.ppid !== s.pid || harmless(p.command))
+    && !attached(s, sessions, processes);
+}
+
+// Mutates `quiet` (key -> { since, alerted, kind }) and returns sessions that just went overdue.
+export function newlyOverdue(sessions, quiet, now, openKey) {
+  const due = [];
+  const live = new Set();
+  for (const s of sessions) {
+    // No status means its process has exited, so there is nothing left waiting.
+    if (kind(s) === 'active' || !s.status || s.key === openKey) continue;
+    live.add(s.key);
+    // Going between idle and needing you means it ran in between, even if no refresh saw it.
+    if (quiet.get(s.key)?.kind !== kind(s)) quiet.set(s.key, { since: now, alerted: false, kind: kind(s) });
+    const q = quiet.get(s.key);
+    if (!q.alerted && now - q.since >= IDLE_MIN * 60_000) {
+      q.alerted = true;
+      due.push(s);
+    }
+  }
+  for (const key of quiet.keys()) if (!live.has(key)) quiet.delete(key);
+  return due;
+}
+
+// Mutates `marks` (key -> 'running' or 'finished'). A finished mark stays until the session is watched or runs again.
+export function markFinished(sessions, marks, watching) {
+  const live = new Set(sessions.map(s => s.key));
+  for (const key of marks.keys()) if (!live.has(key)) marks.delete(key);
+  for (const s of sessions) {
+    if (kind(s) !== 'waiting') marks.set(s.key, 'running');
+    else if (s.key === watching) marks.delete(s.key);
+    else if (marks.has(s.key)) marks.set(s.key, 'finished');
+  }
+}
+
+// What the window needs to know about a session.
+export function view(s, overdue, finished) {
+  const k = kind(s);
+  const asleep = k === 'waiting' && !s.status;
+  const status = s.state === 'failed' ? s.state : { active: 'working', needs: 'needs you', waiting: asleep ? 'asleep' : finished ? 'finished' : 'idle' }[k];
+  const dir = projectDir(s);
+  return {
+    key: s.key,
+    seed: s.sessionId ?? s.key,
+    name: s.name?.trim() || 'untitled',
+    project: basename(dir),
+    room: roomOf(dir),
+    kind: k,
+    mood: moodOf(s, overdue, finished),
+    status: overdue ? `${status} ${IDLE_MIN}m+` : status,
+    overdue: Boolean(overdue),
+    finished: Boolean(finished),
+  };
+}

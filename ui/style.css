@@ -9,6 +9,19 @@ html, body { height: 100%; }
 body { display: flex; background: var(--wall); color: var(--text); font: 13px/1.4 system-ui, sans-serif; overflow: hidden; user-select: none; }
 #land { position: relative; flex: 2 1 0; min-width: 0; }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#settings { -webkit-app-region: no-drag; margin: auto; width: 440px; max-width: calc(100% - 32px); max-height: calc(100% - 32px); padding: 20px; color: #ffffff; background: var(--paper); border: 2px solid var(--edge); border-radius: 6px; }
+#settings::backdrop { background: rgb(30 20 26 / 0.6); }
+#settings form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+#settings label { font-weight: 650; }
+#settings .row { display: flex; gap: 8px; }
+#settings .end { grid-column: 1 / -1; justify-content: flex-end; margin-top: 8px; }
+#settings :is(input:not([type=checkbox]), textarea) { width: 100%; min-width: 0; padding: 5px 8px; font: inherit; color: #ffffff; background: var(--ink); border: 1px solid var(--edge); border-radius: 4px; resize: none; user-select: text; }
+#settings ::placeholder { color: #a89a8f; }
+#settings [type=checkbox] { justify-self: start; width: 16px; height: 16px; }
+#settings button { color: #ffffff; background: #57515f; border: 2px solid var(--edge); font-weight: 650; }
+#settings button:hover { background: #696272; }
+#settings #save { color: var(--edge); background: var(--sun); }
+#settings #save:hover { background: #ffe36e; }
 #panel { flex: 3 1 0; min-width: 0; display: flex; flex-direction: column; background: var(--ink); border-left: 1px solid var(--line); }
 .bar { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 14px; }
 #land .bar { position: absolute; inset: 0 0 auto; padding-left: 92px; } /* clears the window buttons */

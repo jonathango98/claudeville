@@ -57,6 +57,32 @@ $('message').onclick = village.dismiss;
 let state = { sessions: [], panel: 'none' };
 $('remove').onclick = () => village.remove(state.openKey);
 
+// ---- Settings ----
+
+const popup = $('settings');
+const { elements: fields } = popup.querySelector('form');
+village.onSettings(saved => {
+  if (popup.open) return;
+  for (const [key, value] of Object.entries(saved)) fields[key][typeof value === 'boolean' ? 'checked' : 'value'] = value;
+  check();
+  popup.showModal();
+});
+function check() {
+  const pairs = fields.moved.value.split('\n').filter(line => line.trim());
+  fields.moved.setCustomValidity(pairs.every(line => /^[^=]*[^=\s][^=]*=[^=]*[^=\s][^=]*$/.test(line)) ? '' : 'Use old = new, one per line');
+  fields.workFolder.required = Boolean(fields.workConfig.value.trim()); // a work account needs both
+  fields.workConfig.required = Boolean(fields.workFolder.value.trim());
+}
+popup.oninput = check;
+$('choose').onclick = async () => { fields.projects.value = await village.choose() ?? fields.projects.value; };
+$('cancel').onclick = () => popup.close();
+popup.querySelector('form').onsubmit = () => {
+  const text = Object.fromEntries(['projects', 'groups', 'moved', 'workFolder', 'workConfig'].map(key => [key, fields[key].value]));
+  village.saveSettings({ ...text, sleep: fields.sleep.checked, updates: fields.updates.checked });
+};
+
+// ---- Sessions ----
+
 const rows = new Map();
 const groups = new Map(); // room id -> its project's heading and sessions
 function list(sessions, rooms) {

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { BrowserWindow, Menu, Notification, app, dialog, ipcMain, shell } from 'electron';
 import pty from 'node-pty';
-import { HOME, IDLE_MIN, NO_CLAUDE, PROJECTS, SLEEP_MIN, canSleep, envFor, inWork, kind, listProcesses, listRooms, listSessions, markFinished, newlyOverdue, projectDir, readLimits, removeSession, roomDir, setProjects, stopSession, view } from './sessions.js';
+import { HOME, IDLE_MIN, NO_CLAUDE, SLEEP_MIN, canSleep, cleanSettings, config, configure, envFor, inWork, kind, listProcesses, listRooms, listSessions, markFinished, newlyOverdue, projectDir, readLimits, removeSession, roomDir, stopSession, view } from './sessions.js';
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -41,22 +41,22 @@ function saveMarks() {
   try { writeFileSync(MARKS, now); saved = now; } catch (e) { console.error(e); }
 }
 
-// Your choices from the app menu: { projects, sleep, updates }
+// Your choices from the Settings window.
 const SETTINGS = join(app.getPath('userData'), 'settings.json');
-let settings = {};
-try { settings = JSON.parse(readFileSync(SETTINGS, 'utf8')); } catch { /* none yet */ }
-if (settings.projects) setProjects(settings.projects);
-function set(change) {
-  Object.assign(settings, change);
-  try { writeFileSync(SETTINGS, JSON.stringify(settings)); } catch (e) { say(`Could not save the setting: ${e.message}`); }
+let settings = cleanSettings();
+try { settings = cleanSettings(JSON.parse(readFileSync(SETTINGS, 'utf8'))); } catch { /* none yet */ }
+configure(settings);
+async function saveSettings(next) {
+  next = cleanSettings(next);
+  try { writeFileSync(SETTINGS, JSON.stringify(next, null, 2)); } catch (e) { return say(`Could not save the settings: ${e.message}`); }
+  configure(settings = next);
+  await Promise.all([refreshing, reading]); // these began with the old accounts
+  refresh();
+  refreshLimits();
 }
-async function pickProjects() {
-  showWindow();
-  const { canceled, filePaths: [dir] } = await dialog.showOpenDialog(win, { defaultPath: PROJECTS, properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Choose' });
-  if (canceled || !dir) return;
-  setProjects(dir);
-  set({ projects: dir });
-  push();
+async function chooseFolder() {
+  const { filePaths } = await dialog.showOpenDialog(win, { defaultPath: config.projects, properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Choose' });
+  return filePaths[0];
 }
 
 // Names you gave sessions here. Claude has no command to rename one, so it never sees them.
@@ -197,7 +197,7 @@ async function start(room) {
     return startIn(dir);
   }
   const at = find(openKey);
-  const picked = await dialog.showOpenDialog(win, { defaultPath: at ? projectDir(at) : PROJECTS, properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Start' });
+  const picked = await dialog.showOpenDialog(win, { defaultPath: at ? projectDir(at) : config.projects, properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Start' });
   const dir = picked.filePaths[0];
   if (!picked.canceled && dir) await startIn(dir);
 }
@@ -315,6 +315,8 @@ ipcMain.on('open', (_, key) => open(key));
 ipcMain.on('start', (_, room) => start(room));
 ipcMain.on('remove', (_, key) => remove(key));
 ipcMain.on('rename', (_, key, name) => { if (text(name)) rename(key, name.trim().slice(0, 200)); });
+ipcMain.on('settings', (_, next) => saveSettings(next));
+ipcMain.handle('choose', chooseFolder);
 ipcMain.on('close', () => closePanel());
 ipcMain.on('dismiss', () => say(''));
 ipcMain.on('input', (_, data) => { if (text(data)) term?.write(data); });
@@ -337,9 +339,7 @@ app.whenReady().then(() => {
       { role: 'about' },
       { label: 'Refresh', click: () => { showWindow(); wanted = true; say('Updating'); update(); } },
       { type: 'separator' },
-      { label: 'Projects Folder', click: pickProjects },
-      { label: 'Auto-Sleep', type: 'checkbox', checked: Boolean(settings.sleep), click: item => set({ sleep: item.checked }) },
-      { label: 'Update Claude Code', type: 'checkbox', checked: Boolean(settings.updates), click: item => set({ updates: item.checked }) },
+      { label: 'Settings…', accelerator: 'Cmd+,', click: () => { showWindow(); send('settings', settings); } },
       { type: 'separator' },
       { role: 'services' },
       { type: 'separator' },

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDLE_MIN, SLEEP_MIN, canSleep, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyOverdue, parseLimits, PROJECTS, roomDir, roomOf, setProjects, tagsFor, view } from './sessions.js';
-import { FOLDERS, MOVED, WORK } from './ui/mine.js';
+import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyOverdue, parseLimits, roomDir, roomOf, tagsFor, view } from './sessions.js';
 import { rowsFor } from './ui/limits.js';
 import { clearOf, middle, render, route } from './ui/iso.js';
 import { ROOM, TAGS, THEMED, build, frame, layout, move, raise } from './ui/rooms.js';
 
+const PROJECTS = config.projects;
+const using = (t, settings) => { configure(cleanSettings(settings)); t.after(() => configure(cleanSettings())); };
 const make = (key, extra) => ({ key, cwd: '/p/app', name: key, status: 'idle', ...extra });
 
 test('kind and view map Claude states', () => {
@@ -17,21 +18,25 @@ test('kind and view map Claude states', () => {
   assert.deepEqual([v.project, v.name, v.status], ['app', 'untitled', `needs you ${IDLE_MIN}m+`]);
 });
 
-test('the work folder uses the work account, everything else the personal one', { skip: !WORK }, () => {
-  assert.ok(inWork(`${PROJECTS}/${WORK.folder}`));
-  assert.ok(inWork(`${PROJECTS}/${WORK.folder}/admin`));
-  assert.ok(!inWork(`${PROJECTS}/${WORK.folder}-notes`));
+test('the work folder uses the work account, everything else the personal one', t => {
+  using(t, { workFolder: 'work', workConfig: '~/.claude-work' });
+  assert.ok(inWork(`${PROJECTS}/work`));
+  assert.ok(inWork(`${PROJECTS}/work/admin`));
+  assert.ok(!inWork(`${PROJECTS}/work-notes`));
   process.env.CLAUDE_CONFIG_DIR = '/other';
+  t.after(() => delete process.env.CLAUDE_CONFIG_DIR);
   assert.equal(envFor(false).CLAUDE_CONFIG_DIR, undefined);
-  assert.ok(envFor(true).CLAUDE_CONFIG_DIR.endsWith(WORK.config));
-  delete process.env.CLAUDE_CONFIG_DIR;
+  assert.equal(envFor(true).CLAUDE_CONFIG_DIR, `${HOME}/.claude-work`);
+  configure(cleanSettings({ workFolder: 'work' })); // no account to use there
+  assert.ok(!inWork(`${PROJECTS}/work`));
+  assert.equal(envFor(false).CLAUDE_CONFIG_DIR, '/other');
 });
 
-test('without a work account, everything uses the one you have', { skip: WORK }, () => {
-  assert.ok(!inWork(`${PROJECTS}/work`));
-  process.env.CLAUDE_CONFIG_DIR = '/other';
-  assert.equal(envFor(false).CLAUDE_CONFIG_DIR, '/other');
-  delete process.env.CLAUDE_CONFIG_DIR;
+test('broken settings fall back to the defaults', () => {
+  const defaults = cleanSettings();
+  assert.equal(defaults.projects, `${HOME}/projects`);
+  assert.deepEqual([defaults.sleep, defaults.updates], [false, false]);
+  for (const bad of [null, 5, [], { projects: 'relative', groups: 7, moved: null, sleep: 'yes' }]) assert.deepEqual(cleanSettings(bad), defaults);
 });
 
 test('idle alert fires once per quiet stretch, never for the watched or an exited session', () => {
@@ -150,10 +155,11 @@ test('limits come from /usage, and the 7-day one shows only past half', () => {
   assert.deepEqual(rowsFor([{ name: 'Work', ...parseLimits('Not logged in') }]), [{ name: 'Work', span: '5H', used: undefined }]);
 });
 
-test('folders map to the project room they belong to', () => {
+test('folders map to the project room they belong to', t => {
+  using(t, { groups: 'clients, games' });
   const at = dir => roomOf(PROJECTS + dir);
   assert.equal(at(''), '.');
-  for (const top of FOLDERS) {
+  for (const top of ['clients', 'games']) {
     assert.equal(at(`/${top}`), top);
     assert.equal(at(`/${top}/stats/data`), `${top}/stats`);
   }
@@ -163,13 +169,11 @@ test('folders map to the project room they belong to', () => {
   for (const id of ['.', 'archived', '/tmp/thing']) assert.equal(roomOf(roomDir(id)), id);
 });
 
-test('rooms follow the projects folder you choose', () => {
-  const before = PROJECTS;
-  setProjects('/code');
+test('rooms follow the projects folder you choose', t => {
+  using(t, { projects: '/code' });
   assert.equal(roomOf('/code/app/src'), 'app');
   assert.equal(roomDir('app'), '/code/app');
-  assert.equal(roomOf(`${before}/app`), `${before}/app`);
-  setProjects(before);
+  assert.equal(roomOf(`${PROJECTS}/app`), `${PROJECTS}/app`);
 });
 
 test('only projects with a session get a room, one each, furnished by content', () => {
@@ -185,6 +189,11 @@ test('every room fits its frame and has reachable places for ten robots', () => 
     const art = render(build(id, id, tags));
     assert.deepEqual([art.w, art.h, art.ox, art.oy], [ROOM.w, ROOM.h, ROOM.ox, ROOM.oy], id);
     assert.equal(art.homes.length, 10, id);
+    if (!THEMED.includes(id)) assert.ok(art.uses.length, `${id} has something to use`);
+    for (const use of art.uses) {
+      assert.ok(use.cell === art.homes[0] || route(art, art.homes[0], use.cell).at(-1) === use.cell, `${id} ${use.kind}`);
+      assert.ok(Math.hypot(...middle(art.cols, use.cell).map((v, k) => v - use.at[k])) <= 32, `${id} ${use.kind} is a step away`);
+    }
     for (const home of art.homes) {
       const path = route(art, art.homes[0], home);
       assert.ok(home === art.homes[0] || path.at(-1) === home, `${id} ${home}`);
@@ -219,6 +228,20 @@ test('a robot walks around the others, and waits when there is no free way', () 
   assert.deepEqual(route(room, from, to, clearOf(cols, [{ at: middle(cols, 12), path: crossing }])), []);
 });
 
+test('a new room has a desk to work at and a sofa to rest on, and a desk in use lights up', () => {
+  const { uses } = render(build('new', 'new', ['web']));
+  const at = kind => uses.find(u => u.kind === kind);
+  assert.deepEqual([at('chair').plan, at('sofa').plan, at('bookcase').plan], ['work', 'rest', 'rest']);
+  assert.ok(at('chair').lift > 0 && at('chair').lit.length > 0);
+  assert.equal(at('desk'), undefined, 'its chair is in front of it');
+  assert.ok(!render(build('new', 'new', ['video'])).uses.some(u => u.kind === 'stool'), 'a laptop is on the stool');
+});
+
+test('a robot keeps clear of the seat another is on or heading for', () => {
+  const free = clearOf(25, [{ at: middle(25, 0), path: [], use: { at: middle(25, 312), cell: 312 } }]);
+  assert.deepEqual([free(312), free(315), free(320)], [false, false, true]);
+});
+
 // Six-sided rooms are clear of each other when side by side, or a row apart and half a room over.
 function assertApart(spots) {
   for (const p of spots) for (const q of spots) if (p !== q) {
@@ -227,8 +250,10 @@ function assertApart(spots) {
   }
 }
 
-test('sessions from before a project moved show up in its new room', () => {
-  for (const [old, now] of Object.entries(MOVED)) for (const id of [old, now]) assert.equal(roomOf(`${PROJECTS}/${id}`), now);
+test('sessions from before a project moved show up in its new room', t => {
+  using(t, { groups: 'trips', moved: 'reel = trips/reel\n\nold=new' });
+  assert.equal(roomOf(`${PROJECTS}/constructor`), 'constructor');
+  for (const [old, now] of [['reel', 'trips/reel'], ['old', 'new']]) for (const id of [old, now]) assert.equal(roomOf(`${PROJECTS}/${id}`), now);
 });
 
 test('rooms stay put when others open and close', () => {

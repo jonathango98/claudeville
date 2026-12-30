@@ -2,6 +2,8 @@
   "name": "claudeville",
   "productName": "Claudeville",
   "version": "1.0.0",
+  "description": "Your Claude Code sessions as robots in a house (Mac)",
+  "repository": "github:jonathango98/claudeville",
   "private": true,
   "license": "MIT",
   "engines": {

@@ -21,6 +21,7 @@ export function scene({ X = 150, Y = 150, Z = 92, wall, floor }) {
   const shapes = [];
   const lights = [];
   const suns = [];
+  const pieces = []; // what stands or hangs in the room, by the name of the function that draws it
   let frame = { x: 0, y: 0, z: 0, flip: false, deep: 0 };
   let obj = 0;
   const out = (a, b) => (frame.flip ? [frame.x + b, frame.y + a] : [frame.x + a, frame.y + b]);
@@ -35,7 +36,7 @@ export function scene({ X = 150, Y = 150, Z = 92, wall, floor }) {
       const before = frame;
       const [x, y] = out(a, b);
       frame = { x, y, z: frame.z + z, flip: before.flip !== (wallName === 'L'), deep: frame.deep + 1 };
-      if (!before.deep) obj++;
+      if (!before.deep) pieces.push({ kind: draw.name, obj: ++obj, x, y, flip: frame.flip });
       draw(s, ...args);
       frame = before;
     },
@@ -66,7 +67,7 @@ export function scene({ X = 150, Y = 150, Z = 92, wall, floor }) {
     { kind: 'box', x0: -WALL, x1: 0, y0: -WALL, y1: Y, z0: -BASE, z1: Z, tex: wall, color: '#5b4048', part: -2, flip: true },
     { kind: 'box', x0: 0, x1: X, y0: -WALL, y1: 0, z0: -BASE, z1: Z, tex: wall, color: '#5b4048', part: -3 },
   ].map(o => ({ ...o, obj: 0, shell: true }));
-  return Object.assign(s, { shapes, lights, suns, shell });
+  return Object.assign(s, { shapes, lights, suns, shell, pieces });
 }
 
 // Where the ray through (x, y) at z = 0 comes out of a shape nearest the viewer. Its z doubles as depth.
@@ -269,7 +270,7 @@ export function render(s) {
     write(dim, q, ...eve);
     if (o.live) { const [u, v] = uv(o, face, x, y, z); live.push({ q, n: n - s.shell.length, u: Math.floor(u), v: Math.floor(v), side: side(o, face), f }); }
   }
-  return { w, h, ox, oy, X, Y, Z, lit, dim, shell, depth, owner, live, objects: s.shapes.at(-1)?.obj ?? 0, ...floorPlan(s, { w, h, ox, oy, depth }) };
+  return { w, h, ox, oy, X, Y, Z, lit, dim, shell, depth, owner, live, objects: s.shapes.at(-1)?.obj ?? 0, ...floorPlan(s, { w, h, ox, oy, depth, owner }) };
 }
 
 // Repaints whatever moves on its own (screens, wheels) at a given time.
@@ -322,7 +323,61 @@ function floorPlan(s, view) {
     const score = homes.length ? n => Math.min(...homes.map(m => gap(where(n), where(m)))) : n => -gap(where(n), front);
     homes.push(good.reduce((a, b) => (score(b) > score(a) ? b : a)));
   }
-  return { cols, rows, walkable, homes };
+  return { cols, rows, walkable, homes, uses: usesOf(s, view, best.filter(n => seen(n) > 0.5), where) };
+}
+
+// ---- What robots can use ----
+
+// Things a robot stands in front of, and whether that is work or rest.
+const STAND = { desk: 'work', counter: 'work', table: 'work', whiteboard: 'work', stove: 'work', printer: 'work', rack: 'work', cabinet: 'work', planter: 'work', van: 'work', bakery: 'rest', wardrobe: 'rest', bookcase: 'rest', fridge: 'rest', water: 'rest', guitar: 'rest' };
+// Seats: how far out from the back a robot sits, and how high (its middle and its top if not given).
+const SEATS = { chair: { deep: 7, high: 14.5 }, stool: { deep: 6.5 }, barstool: { deep: 6 }, sofa: { deep: 16, high: 13 }, bench: { deep: 8, high: 12.5 }, beanbag: { deep: 13, high: 9 }, seat: { deep: 6, high: 11 }, booth: { deep: 12, high: 13 }, log: {} };
+
+// Each use: the cell to walk to, where the robot ends up (`at`, `lift` off the floor), the way it faces, and the pixels that light up.
+function usesOf(s, view, cells, where) {
+  const boxes = new Map(s.pieces.map(p => {
+    const own = s.shapes.filter(o => o.obj === p.obj);
+    const edge = (k, pick) => pick(...own.map(o => o[k]));
+    return [p, { x0: edge('x0', Math.min), x1: edge('x1', Math.max), y0: edge('y0', Math.min), y1: edge('y1', Math.max), z0: edge('z0', Math.min), z1: edge('z1', Math.max) }];
+  }));
+  const over = (a, b, k, by = 0) => Math.min(a[`${k}1`], b[`${k}1`]) - Math.max(a[`${k}0`], b[`${k}0`]) > by;
+  const nearest = ([x, y], reach, ok = () => true) => {
+    const far = n => Math.hypot(where(n)[0] - x, where(n)[1] - y);
+    const near = cells.filter(n => ok(where(n)) && far(n) <= reach);
+    return near.length ? near.reduce((a, b) => (far(b) < far(a) ? b : a)) : undefined;
+  };
+  const litBy = p => { // the piece and whatever rests on it
+    const b = boxes.get(p);
+    const objs = new Set(s.pieces.filter(q => { const o = boxes.get(q); return q === p || (over(o, b, 'x') && over(o, b, 'y') && Math.abs(o.z0 - b.z1) < 3); }).map(q => q.obj));
+    return [...view.owner.keys()].filter(q => objs.has(view.owner[q]));
+  };
+  const uses = [];
+  const manned = new Set(); // desks with a seat of their own
+  for (const p of s.pieces) {
+    const seat = SEATS[p.kind];
+    if (!seat) continue;
+    const b = boxes.get(p);
+    const at = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+    if (seat.deep) at[p.flip ? 0 : 1] = (p.flip ? p.x : p.y) + seat.deep;
+    const lift = seat.high ?? b.z1;
+    const body = { x0: at[0] - 5, x1: at[0] + 5, y0: at[1] - 5, y1: at[1] + 5, z0: lift + 1, z1: lift + 28 };
+    if (s.shapes.some(o => o.obj !== p.obj && ['x', 'y', 'z'].every(k => over(o, body, k, 1)))) continue; // something is on it or in the way
+    const [k, side] = p.flip ? ['x', 'y'] : ['y', 'x'];
+    const desk = ['chair', 'stool'].includes(p.kind) && s.pieces.find(q => { const o = boxes.get(q); return ['desk', 'counter'].includes(q.kind) && over(o, b, side) && Math.abs(b[`${k}0`] - o[`${k}1`]) < 14; });
+    const front = ['sofa', 'bench', 'beanbag'].includes(p.kind); // these have a back to them
+    const cell = nearest(at, 32, w => !front || w[p.flip ? 0 : 1] > at[p.flip ? 0 : 1]);
+    if (cell === undefined) continue;
+    if (desk) manned.add(desk);
+    uses.push({ kind: p.kind, plan: desk ? 'work' : 'rest', cell, at, lift, view: desk ? (p.flip ? 'left' : 'back') : 'front', lit: desk ? litBy(desk) : [] });
+  }
+  for (const p of s.pieces) {
+    if (!STAND[p.kind] || manned.has(p)) continue;
+    const b = boxes.get(p);
+    const out = ROBOT_REACH + CELL / 2;
+    const cell = nearest(p.flip ? [b.x1 + out, (b.y0 + b.y1) / 2] : [(b.x0 + b.x1) / 2, b.y1 + out], 14, ([x, y]) => (p.flip ? x > b.x1 : y > b.y1));
+    if (cell !== undefined) uses.push({ kind: p.kind, plan: STAND[p.kind], cell, at: where(cell), lift: 0, view: p.flip ? 'left' : 'back', lit: litBy(p) });
+  }
+  return uses;
 }
 
 function around(n, cols, rows) {
@@ -330,10 +385,10 @@ function around(n, cols, rows) {
   return [c > 0 && n - 1, c < cols - 1 && n + 1, r > 0 && n - cols, r < rows - 1 && n + cols].filter(m => m !== false);
 }
 
-// Whether a robot can stand on a cell without touching the others, or the ways they are about to walk.
-const SPACE = 24; // floor between the middles of two robots
+// Whether a robot can stand on a cell without touching the others, the ways they are about to walk, or what they are using.
+export const SPACE = 24; // floor between the middles of two robots
 export const clearOf = (cols, others) => {
-  const spots = others.flatMap(o => [o.at, ...o.path.map(n => middle(cols, n))]);
+  const spots = others.flatMap(o => [o.at, ...o.path.map(n => middle(cols, n)), ...(o.use ? [o.use.at, middle(cols, o.use.cell)] : [])]);
   return n => { const [x, y] = middle(cols, n); return spots.every(([a, b]) => Math.hypot(x - a, y - b) >= SPACE); };
 };
 

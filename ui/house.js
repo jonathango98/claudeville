@@ -1,5 +1,5 @@
 import { FOLK_TICK_MS, eachFolkRect, eachGlyphRect, folkColors, folkFrame, folkTraits, folkWalkFrame } from '../node_modules/robofolks/src/core.js';
-import { clearOf, middle, play, rgb, route } from './iso.js';
+import { SPACE, clearOf, middle, play, rgb, route } from './iso.js';
 import { ROOM, build, colorOf, frame, layout, move, nearest, places, raise } from './rooms.js';
 
 const DOT = { needs: '#ff4d42', active: '#ffd42e', waiting: '#dfe8ee' };
@@ -14,6 +14,7 @@ const LINE = 40; // letters on one line of a speech bubble
 const TALK = 5; // seconds a robot's speech bubble stays before another one talks
 const SURPRISE = 3.8; // seconds a robot stares when it starts needing you
 const THINK = 8; // seconds it thinks before it gets to work
+const SETTLE = 0.4; // seconds to climb on a seat or off it
 const BEAT = 12; // times a second rooms and robots are redrawn
 const CONFETTI = ['#ff5546', '#4aa3ff', '#ffc531', '#43c978', '#ff86c0'];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -74,12 +75,18 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
   // One frame of a robot as plain pixels with an ink outline, so furniture can hide parts of it.
   const brush = sheet(BODY.w, BODY.h).getContext('2d', { willReadFrequently: true });
   function sprite(actor, tick) {
-    const id = `${actor.moving ? actor.view : ''} ${actor.mood} ${actor.carrying} ${tick}`;
+    const seat = !actor.path.length && actor.perch > 0.5 && actor.seat;
+    const facing = actor.moving ? actor.view : seat && ['active', 'waiting'].includes(actor.mood) && seat.view !== 'front' ? seat.view : '';
+    const sits = Boolean(seat?.lift) && actor.traits.build === 'walker';
+    const id = `${actor.moving} ${facing} ${sits} ${actor.mood} ${actor.carrying} ${tick}`;
     if (actor.drawn === id) return actor.pixels;
     actor.drawn = id;
     brush.clearRect(0, 0, BODY.w, BODY.h);
-    const state = actor.moving && actor.mood === 'waiting' ? 'active' : actor.mood;
-    const pose = actor.moving ? folkWalkFrame(actor.traits, actor.view, tick) : folkFrame(actor.traits, state, tick);
+    const state = facing && actor.mood === 'waiting' ? 'active' : actor.mood;
+    const pose = actor.moving ? folkWalkFrame(actor.traits, facing, tick)
+      : facing ? { ...folkWalkFrame(actor.traits, facing, 1), dy: actor.mood === 'active' && tick % 4 > 1 ? -1 : 0 } // busy with what is in front of it
+        : folkFrame(actor.traits, state, tick);
+    if (sits) { pose.grid.splice(14, 1); pose.grid.unshift(Array(pose.grid[0].length).fill('.')); } // legs folded
     const put = (x, y, rw, rh, color) => {
       if (!color) return;
       const top = Math.round(y);
@@ -121,6 +128,7 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
   function stamp(room, actor, s, tick, t) {
     const { art, now } = room;
     const [i, j] = onScreen(art, actor.at);
+    const lift = Math.round(actor.lift);
     const drop = reduce.matches ? 0 : Math.round((1 - clamp((clock - actor.born) / 0.45)) ** 2 * 90);
     const hop = s.kind === 'needs' && !drop ? Math.round(Math.abs(Math.sin(t * 5)) * 4) : 0;
     const set = (x, y, r, gr, b) => { if (x >= 0 && y >= 0 && x < art.w && y < art.h) now.data.set([r, gr, b, 255], (y * art.w + x) * 4); };
@@ -134,13 +142,13 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
       const p = (y * BODY.w + x) * 4;
       if (!pixels[p + 3]) continue;
       const up = BODY.y + 32 - y;
-      const [a, b] = [i + x - BODY.x - 16, j - up + 2 - drop];
-      if (a < 0 || b < 0 || a >= art.w || b >= art.h || art.depth[b * art.w + a] > up + 7) continue;
+      const [a, b] = [i + x - BODY.x - 16, j - up + 2 - drop - lift];
+      if (a < 0 || b < 0 || a >= art.w || b >= art.h || art.depth[b * art.w + a] > up + lift + 7) continue;
       set(a, b, pixels[p], pixels[p + 1], pixels[p + 2]);
     }
-    actor.top = actor.head = j - 38 - drop;
+    actor.top = actor.head = j - 38 - drop - lift;
     if (s.kind === 'needs' && !drop && !speaks(room, s)) { // a speech bubble no furniture can cover
-      const [a, b] = [i - 8, j - 62 - hop];
+      const [a, b] = [i - 8, j - 62 - hop - lift];
       for (let y = 0; y < 21; y++) for (let x = 0; x < 17; x++) {
         const tail = y > 15;
         const inside = tail ? Math.abs(x - 8) <= 20 - y : !((x === 0 || x === 16) && (y === 0 || y === 15));
@@ -153,25 +161,45 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
     }
   }
 
-  // Working robots haul boxes between two spots, idle ones now and then take a stroll.
+  // Working robots use desks and machines and now and then haul a box, idle ones use seats, shelves and the like. Any other robot goes to its own spot.
   // A robot only sets off when its whole way is free, and finishes every trip, so robots never meet or block each other halfway.
   function live(room, actor, n, dt, t, others) {
     const { art } = room;
     const homes = art.homes;
     const home = homes[actor.home % homes.length];
     actor.at ??= middle(art.cols, actor.cell);
-    const hauling = !reduce.matches && actor.mood === 'active' && (t / 9 + n * 0.37) % 2 > 1;
-    const out = hauling || (!reduce.matches && actor.mood === 'waiting' && (t + n * 11) % 47 > 38);
-    actor.carrying = hauling;
-    if (!actor.path.length && out === (actor.cell === home) && clock >= (actor.retry ?? 0)) {
+    const [round, share] = actor.mood === 'active' ? [t / 36 + n * 0.37, 0.75] : [(t + n * 11) / 47, 0.8];
+    const plan = reduce.matches || !['active', 'waiting'].includes(actor.mood) ? 'home'
+      : actor.mood === 'active' ? (round % 1 < share ? 'work' : 'haul') : round % 1 < share ? 'rest' : 'home';
+    const turn = Math.floor(round);
+    const task = plan === 'home' ? plan : `${plan} ${turn}`;
+    if (!actor.path.length && actor.task !== task && clock >= (actor.retry ?? 0)) {
       actor.retry = clock + 0.5;
       const owned = new Set(others.map(o => homes[o.home % homes.length]));
-      const goals = out ? homes.map((_, i) => homes[(actor.home * 3 + 4 + i) % homes.length]).filter(m => m !== home && !owned.has(m)) : [home];
+      const uses = art.uses.filter(u => u.plan === plan && others.every(o => [o.at, o.use?.at ?? o.at, ...o.path.map(m => middle(art.cols, m))].every(([x, y]) => Math.hypot(x - u.at[0], y - u.at[1]) >= SPACE)));
+      const goals = plan === 'haul' ? homes.map((_, i) => homes[(actor.home * 3 + 4 + i) % homes.length]).filter(m => m !== home && !owned.has(m)).map(cell => ({ cell }))
+        : [...uses.map((_, i) => uses[(actor.home + turn + i) % uses.length]), { cell: home }];
       const free = clearOf(art.cols, others);
-      for (const goal of goals) if ((actor.path = route(art, actor.cell, goal, free)).length) break;
+      for (const goal of goals) {
+        const path = route(art, actor.cell, goal.cell, free);
+        if (!path.length && goal.cell !== actor.cell) continue;
+        Object.assign(actor, { path, task, use: goal.at && goal });
+        break;
+      }
     }
-    let left = clock > actor.born + 1 ? SPEED * dt : 0;
-    actor.moving = actor.path.length > 0;
+    actor.carrying = plan === 'haul' && actor.task === task && !actor.perch;
+    // Off the old seat first, then the walk, then onto the new one.
+    const on = !actor.path.length && actor.use && (!actor.perch || actor.seat === actor.use);
+    if (on) actor.seat = actor.use;
+    actor.perch = clamp(actor.perch + (on ? dt : -dt) / SETTLE);
+    const stand = middle(art.cols, actor.cell);
+    if (actor.seat) {
+      actor.at = stand.map((v, k) => v + (actor.seat.at[k] - v) * actor.perch);
+      actor.lift = Math.max(0, actor.seat.lift - 2) * ease(actor.perch);
+      if (!actor.perch) actor.seat = undefined;
+    }
+    let left = clock > actor.born + 1 && !actor.perch ? SPEED * dt : 0;
+    actor.moving = actor.path.length > 0 && !actor.perch;
     while (left > 0 && actor.path.length) {
       const to = middle(art.cols, actor.path[0]);
       const [dx, dy] = [to[0] - actor.at[0], to[1] - actor.at[1]];
@@ -221,6 +249,13 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
       else if (room.bright === 0) now.data.set(from);
       else for (let q = 0; q < from.length; q++) now.data[q] = from[q] + (to[q] - from[q]) * room.bright;
       if (working && !reduce.matches) play(art, room.shapes, now.data, t);
+      for (const s of group) { // what is in use lights up, even in a dark room
+        const { seat, perch } = actors.get(s.key) ?? {};
+        for (const q of seat?.lit ?? []) for (let c = q * 4; c < q * 4 + 3; c++) {
+          const day = now.data[c] + (art.lit[c] - art.dim[c]) * (1 - room.bright);
+          now.data[c] += (day * (1.2 + Math.sin(t * 3) * 0.08) - now.data[c]) * perch;
+        }
+      }
       group.map(s => [actors.get(s.key), s]).filter(([a]) => a?.at && clock >= a.born)
         .sort(([a], [b]) => a.at[0] + a.at[1] - b.at[0] - b.at[1])
         .forEach(([actor, s]) => stamp(room, actor, s, tick, t));
@@ -337,8 +372,8 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
       const group = crew(room);
       group.forEach((s, n) => {
         let actor = actors.get(s.key);
-        if (!actor) {
-          const others = group.map(x => actors.get(x.key)).filter(a => a?.at);
+        if (actor?.art !== room.art) { // new here
+          const others = group.map(x => actors.get(x.key)).filter(a => a?.at && a.art === room.art);
           const taken = new Set(others.map(a => a.home));
           const free = clearOf(room.art.cols, others);
           const { homes, walkable } = room.art;
@@ -349,11 +384,11 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
             while (taken.has(home)) home++;
             cell = [...walkable].findLast(free) ?? homes[home % homes.length]; // shortcut: robots overlap once the floor is full, make rooms bigger if that happens
           }
-          actors.set(s.key, actor = { home, cell, traits: folkTraits(s.seed), kind: s.kind, born: Math.max(clock, room.born + BUILD) + n * 0.15, view: 'front', path: [] });
+          actors.set(s.key, actor = { art: room.art, perch: 0, lift: 0, home, cell, traits: folkTraits(s.seed), kind: s.kind, born: Math.max(clock, room.born + BUILD) + n * 0.15, view: 'front', path: [] });
         }
         if (actor.kind !== s.kind) actor.changed = clock;
         actor.mood = moodNow(actor, s);
-        live(room, actor, n, dt, t, group.map(x => actors.get(x.key)).filter(a => a?.at && a !== actor));
+        live(room, actor, n, dt, t, group.map(x => actors.get(x.key)).filter(a => a?.at && a !== actor && a.art === room.art));
         if (actor.kind === 'active' && s.kind === 'waiting' && s.mood !== 'destroyed') { const [i, j] = onScreen(room.art, actor.at); burst(room.x + i, room.y + j - 30); } // work finished
         actor.kind = s.kind;
       });

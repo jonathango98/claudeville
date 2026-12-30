@@ -3,33 +3,50 @@ import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { FOLDERS, MOVED, WORK } from './ui/mine.js';
 import { THEMED } from './ui/rooms.js';
 
 const run = promisify(execFile);
+const described = new Map(); // room id -> what the window draws it from
 export const IDLE_MIN = 10;
 export const SLEEP_MIN = 30;
 export const HOME = homedir();
 export const NO_CLAUDE = 'Install Claude Code';
-export let PROJECTS = join(HOME, 'projects');
-export function setProjects(dir) {
-  PROJECTS = dir;
-  described.clear(); // the same room names now mean other folders
+
+// What the Settings window holds. Anything missing or of the wrong type becomes its default.
+export function cleanSettings(raw) {
+  const text = key => (typeof raw?.[key] === 'string' ? raw[key].trim() : '');
+  return {
+    projects: isAbsolute(text('projects')) ? text('projects') : join(HOME, 'projects'),
+    groups: text('groups'), moved: text('moved'), workFolder: text('workFolder'), workConfig: text('workConfig'),
+    sleep: raw?.sleep === true, updates: raw?.updates === true,
+  };
 }
-const WORK_CONFIG = WORK && join(HOME, WORK.config);
+
+export const config = {};
+export function configure({ projects, groups, moved, workFolder, workConfig }) {
+  const work = Boolean(workFolder && workConfig);
+  Object.assign(config, {
+    projects,
+    groups: groups.split(',').map(name => name.trim()), // folders whose subfolders each get a room
+    moved: new Map(moved.split('\n').map(line => line.split('=').map(part => part.trim()))), // old name -> new place
+    workFolder: work ? join(projects, workFolder, '/') : undefined,
+    workConfig: work ? resolve(HOME, workConfig.replace(/^~\//, '')) : undefined,
+  });
+  described.clear(); // the same room names can now mean other folders
+}
 
 // The work account inside its folder, the personal one elsewhere.
-export const inWork = dir => Boolean(WORK) && `${dir}/`.startsWith(`${join(PROJECTS, WORK.folder)}/`);
+export const inWork = dir => Boolean(config.workFolder) && `${dir}/`.startsWith(config.workFolder);
 export function envFor(work) {
   const env = { ...process.env };
-  if (WORK) delete env.CLAUDE_CONFIG_DIR;
-  if (work) env.CLAUDE_CONFIG_DIR = WORK_CONFIG;
+  if (config.workConfig) delete env.CLAUDE_CONFIG_DIR;
+  if (work) env.CLAUDE_CONFIG_DIR = config.workConfig;
   return env;
 }
 
 const claude = (args, work) => run('claude', args, { env: envFor(work), cwd: HOME, timeout: 20_000, maxBuffer: 1 << 24 });
 
-const accounts = () => (WORK && existsSync(WORK_CONFIG) ? [false, true] : [false]);
+const accounts = () => (config.workConfig && existsSync(config.workConfig) ? [false, true] : [false]);
 const own = new Set(); // processes started here to read limits, which Claude lists as sessions
 
 export async function listSessions(previous) {
@@ -39,7 +56,7 @@ export async function listSessions(previous) {
       const { stdout } = await claude(['agents', '--json', '--all'], work);
       return JSON.parse(stdout).filter(s => !own.has(s.pid)).map(s => ({ ...s, work, key: s.id ?? s.sessionId ?? String(s.pid) }));
     } catch (e) {
-      error = e.code === 'ENOENT' ? NO_CLAUDE : `Could not list ${WORK ? (work ? 'work ' : 'personal ') : ''}sessions: ${e.message}`;
+      error = e.code === 'ENOENT' ? NO_CLAUDE : `Could not list ${config.workConfig ? (work ? 'work ' : 'personal ') : ''}sessions: ${e.message}`;
       return previous.filter(s => s.work === work);
     }
   }));
@@ -53,7 +70,7 @@ export function parseLimits(text) {
 }
 
 export const readLimits = () => Promise.all(accounts().map(async work => {
-  const name = work ? 'Work' : WORK ? 'Personal' : 'Claude';
+  const name = work ? 'Work' : config.workConfig ? 'Personal' : 'Claude';
   try {
     const running = claude(['-p', '/usage', '--no-session-persistence', '--strict-mcp-config', '--settings', '{"disableAllHooks":true}'], work);
     const { pid, stdin } = running.child;
@@ -80,14 +97,14 @@ export const projectDir = s => s.cwd.replace(/\/\.claude\/worktrees\/.*$/, '');
 
 // The project a folder belongs to: its place in the projects folder, or the folder itself when it lives elsewhere.
 export function roomOf(dir) {
-  const rel = relative(PROJECTS, dir);
+  const rel = relative(config.projects, dir);
   if (!rel) return '.';
   if (isAbsolute(rel) || rel.split(sep)[0] === '..') return dir;
   const [top, sub] = rel.split(sep);
-  return sub && FOLDERS.includes(top) ? `${top}/${sub}` : MOVED[top] ?? top;
+  return sub && config.groups.includes(top) ? `${top}/${sub}` : config.moved.get(top) ?? top;
 }
 
-export const roomDir = id => resolve(PROJECTS, id);
+export const roomDir = id => resolve(config.projects, id);
 
 // What a project's folder holds, for furnishing a room nobody designed.
 const SIGNS = {
@@ -101,7 +118,6 @@ export function tagsFor(names) {
 }
 
 // One room for each project with a session: designed ones first, in their usual order, then the rest.
-const described = new Map();
 export function listRooms(sessions) {
   const used = new Set(sessions.map(s => roomOf(projectDir(s))).sort());
   return [...THEMED.filter(id => used.has(id)), ...[...used].filter(id => !THEMED.includes(id))].map(id => {
@@ -206,3 +222,5 @@ export function view(s, overdue, finished) {
     finished: Boolean(finished),
   };
 }
+
+configure(cleanSettings());

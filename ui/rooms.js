@@ -1,4 +1,4 @@
-// One room per project, furnished from what the project is.
+// One room per project, furnished from what the project is. Robots use a piece by the name of the function that draws it (see iso.js).
 import { FLOORS, SCREENS, WALLS, chance, onFloor, onWall, pick, tint } from './kit.js';
 import * as f from './kit.js';
 import { scene } from './iso.js';

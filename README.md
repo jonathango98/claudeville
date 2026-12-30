@@ -1,15 +1,21 @@
 # Claudeville
 
-A Mac app that shows your Claude Code sessions as robots in a house. Each project gets a room. Click a robot to open its conversation.
+See all your Claude Code sessions in one place, as robots in a house. Each project is a room, and each robot is a session.
 
-![Claudeville](screenshot.png)
+![Five project rooms with robots working, resting, and asking for help](docs/screenshot.png)
 
-Unofficial. Not made or endorsed by Anthropic.
+## Features
+
+- **Live status:** see which sessions are working, idle, or waiting for you.
+- **Built-in terminal:** click a robot to open its conversation.
+- **Alerts:** get a notification when a session has been quiet for 10 minutes. The Dock icon counts the ones that need you.
+- **Usage meter:** keep an eye on your Claude usage limits.
+- **Automatic rooms:** each project gets a furnished room based on the files in it.
 
 ## Requirements
 
-- A Mac
-- [Node](https://nodejs.org) 22.12 or newer
+- macOS
+- [Node.js](https://nodejs.org) 22.12 or newer
 - [Claude Code](https://claude.com/claude-code), up to date and signed in
 
 ## Install
@@ -22,31 +28,63 @@ npm run app
 open dist/Claudeville-darwin-*/Claudeville.app
 ```
 
-Keep the app inside `dist` so it can update itself. Drag it to the Dock to keep it handy.
+Keep the app in `dist` so it can rebuild itself after an update. For quick access, drag it to the Dock.
 
-## Use
+## Usage
 
-- **New** starts a session in a folder you pick.
-- Double-click a name in the list to rename a session.
-- Drag a room to move it.
-- Sessions running in a terminal appear too. Type `/bg` there to open them here.
+| To | Do this |
+| --- | --- |
+| Start a session | Click **New** and pick a folder |
+| Open a session | Click its robot |
+| Rename a session | Double-click its name in the list beside an open conversation |
+| Move a room | Drag it |
+| End a session | Right-click its robot |
 
-The **Claudeville** menu has the settings:
+Sessions running in a terminal also appear. To open one in Claudeville, type `/bg` in that terminal first.
 
-- **Projects Folder**: where your projects live. It starts as `~/projects`. Projects anywhere else still get a room.
-- **Auto-Sleep**: stops sessions that sat idle for 30 minutes, to free memory. Opening one wakes it. Off by default.
-- **Update Claude Code**: upgrades the Homebrew `claude-code@latest` cask when the app opens. Off by default.
+## Settings
+
+Open **Claudeville → Settings…** or press <kbd>⌘</kbd> <kbd>,</kbd>.
+
+| Setting | What it does |
+| --- | --- |
+| Projects | The folder that holds your projects. Projects elsewhere still get a room. |
+| Groups | Folders that hold several projects, separated by commas. Each project inside gets its own room. |
+| Moved | Projects you moved, one `old = new` per line, so older sessions show in the new room. |
+| Work folder | The project folder that uses a second Claude account. |
+| Work config | That account's `CLAUDE_CONFIG_DIR`, such as `~/.claude-work`. |
+| Auto-sleep | Stops sessions after 30 idle minutes to free memory. Opening one wakes it. Off by default. |
+| Update Claude | Upgrades the Homebrew `claude-code@latest` cask when the app opens. Off by default. |
 
 ## Update
 
 ```bash
-git pull && npm install
+git pull
+npm install
 ```
 
-Then choose **Refresh** in the Claudeville menu.
+Then choose **Claudeville → Refresh**.
 
-## Customize
+## Design your own rooms
 
-Edit `ui/mine.js` to design rooms, group projects, or add a second Claude account. Git ignores it.
+Add rooms to `ui/mine.js`, which is created by `npm install` and ignored by git. Use the `'.'` room in `ui/rooms.js` as an example, and find ready-made furniture in `ui/kit.js`.
 
-Preview a room with `npm run preview -- room.png my-project`.
+Preview a room without opening the app:
+
+```bash
+npm run preview -- room.png my-project
+```
+
+## Development
+
+| Command | What it does |
+| --- | --- |
+| `npm start` | Runs the app without building it |
+| `npm test` | Runs the tests |
+| `npm run app` | Builds the app into `dist` |
+
+## License
+
+[MIT](LICENSE)
+
+Claudeville is an unofficial project. It is not made or endorsed by Anthropic.

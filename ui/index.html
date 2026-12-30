@@ -21,6 +21,25 @@
   <canvas id="limits" role="img" hidden></canvas>
   <button id="message" role="status" title="Dismiss" hidden></button>
 </main>
+<dialog id="settings" aria-label="Settings">
+  <form method="dialog">
+    <label for="projects">Projects</label>
+    <div class="row"><input id="projects" name="projects" readonly><button type="button" id="choose">Choose</button></div>
+    <label for="groups">Groups</label>
+    <input id="groups" name="groups" placeholder="clients, games" spellcheck="false">
+    <label for="moved">Moved</label>
+    <textarea id="moved" name="moved" rows="2" placeholder="old-name = clients/new-name" spellcheck="false"></textarea>
+    <label for="workFolder">Work folder</label>
+    <input id="workFolder" name="workFolder" placeholder="work" spellcheck="false">
+    <label for="workConfig">Work config</label>
+    <input id="workConfig" name="workConfig" placeholder="~/.claude-work" spellcheck="false">
+    <label for="sleep">Auto-sleep</label>
+    <input id="sleep" name="sleep" type="checkbox">
+    <label for="updates">Update Claude</label>
+    <input id="updates" name="updates" type="checkbox">
+    <div class="row end"><button type="button" id="cancel">Cancel</button><button id="save">Save</button></div>
+  </form>
+</dialog>
 <section id="panel" aria-label="Conversation" hidden>
   <header class="bar">
     <h1 id="title"></h1>

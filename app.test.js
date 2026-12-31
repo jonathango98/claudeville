@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyNeeding, newlyOverdue, nextNeeding, parseLimits, roomDir, roomOf, tagsFor, view } from './src/sessions.js';
+import { appOf } from './src/tabs.js';
 import { rowsFor } from './src/ui/limits.js';
 import { clearOf, middle, render, route } from './src/ui/iso.js';
 import { ROOM, TAGS, THEMED, build, frame, layout, move, raise } from './src/ui/rooms.js';
@@ -77,12 +78,18 @@ test('a session that starts to need you alerts at once, one time', () => {
 
 test('next goes from the longest wait to the shortest, then around again', () => {
   const all = ['c', 'a', 'b'].map(key => make(key, { id: key }));
-  const tab = make('tab'); // open in another tab
-  const needing = new Map([['tab', 0], ['a', 1], ['b', 2], ['c', 3]]);
-  const from = (openKey, list = [...all, tab]) => nextNeeding(list, needing, openKey)?.key;
+  const needing = new Map([['a', 1], ['b', 2], ['c', 3]]);
+  const from = (lastKey, list = all) => nextNeeding(list, needing, lastKey)?.key;
   assert.deepEqual([undefined, 'a', 'b', 'c', 'other'].map(key => from(key)), ['a', 'b', 'c', 'a', 'a']);
-  assert.equal(from(undefined, [tab]), 'tab');
   assert.equal(from(undefined, [make('idle')]), undefined);
+});
+
+test('a session belongs to the app its terminal runs in', () => {
+  const at = commands => appOf(9, [{ pid: 9, ppid: 8, command: 'claude' }, { pid: 8, ppid: 7, command: '-zsh' }, ...commands.map((command, i) => ({ pid: 7 - i, ppid: 6 - i, command }))]);
+  assert.equal(at(['login -pf me', '/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal']), '/System/Applications/Utilities/Terminal.app');
+  const code = '/Applications/Visual Studio Code.app';
+  assert.equal(at([`${code}/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper --type=utility`, `${code}/Contents/MacOS/Code`]), code);
+  assert.equal(at(['tmux new']), undefined);
 });
 
 test('only a session that is surely idle goes to sleep', () => {

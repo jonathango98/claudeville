@@ -41,7 +41,7 @@ Keep the app in `dist` so it can rebuild itself after an update. For quick acces
 | Move a room | Drag it |
 | End a session | Right-click its robot |
 
-Sessions running in a terminal also appear. To open one in Claudeville, type `/bg` in that terminal first.
+Sessions running in a terminal also appear. Clicking one shows its tab in Terminal or iTerm2, and brings any other app to the front. The first time, macOS asks you to allow it. Sessions inside tmux can't be found this way. To move a session into Claudeville, type `/bg` in its terminal.
 
 ## Settings
 

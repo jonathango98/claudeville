@@ -202,11 +202,10 @@ export function newlyNeeding(sessions, previous, needing, now, watching) {
   return fresh.filter(s => s.key !== watching && (s.waitingFor || previous.some(p => p.key === s.key)));
 }
 
-// The session that has needed you longest, or the next one after the open one. Those open in another tab come last.
-export function nextNeeding(sessions, needing, openKey) {
+// The session that has needed you longest, or the next one after the one you went to last.
+export function nextNeeding(sessions, needing, lastKey) {
   const all = sessions.filter(s => needing.has(s.key)).sort((a, b) => needing.get(a.key) - needing.get(b.key));
-  const here = all.filter(s => s.id);
-  return here[(here.findIndex(s => s.key === openKey) + 1) % here.length] ?? all[0];
+  return all[(all.findIndex(s => s.key === lastKey) + 1) % all.length];
 }
 
 // Mutates `marks` (key -> 'running' or 'finished'). A finished mark stays until the session is watched or runs again.

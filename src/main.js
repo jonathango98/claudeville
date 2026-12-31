@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { BrowserWindow, Menu, Notification, app, dialog, globalShortcut, ipcMain, shell } from 'electron';
 import pty from 'node-pty';
 import { HOME, IDLE_MIN, NO_CLAUDE, SLEEP_MIN, canSleep, cleanSettings, config, configure, envFor, inWork, kind, listProcesses, listRooms, listSessions, markFinished, newlyNeeding, newlyOverdue, nextNeeding, projectDir, readLimits, removeSession, roomDir, stopSession, view } from './sessions.js';
+import { showTab } from './tabs.js';
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -24,6 +25,7 @@ let message = '';
 let limits = [];
 let panel = 'none'; // none | starting | open | ended
 let openKey;
+let lastKey; // the session you went to last, here or in its own tab
 let term;
 let size = { cols: 100, rows: 30 };
 let quitting = false;
@@ -138,7 +140,7 @@ function notify(title, due) {
     title,
     body: due.map(s => `${nameOf(s)} (${view(s).project})${s.waitingFor ? `: ${s.waitingFor}` : ''}`).join(', '),
   });
-  n.on('click', () => { showWindow(); open(due[0].key); });
+  n.on('click', () => goTo(due[0]));
   n.show();
 }
 
@@ -167,7 +169,7 @@ function endTerm() {
 function closePanel() {
   endTerm();
   panel = 'none';
-  openKey = undefined;
+  openKey = lastKey = undefined;
   push();
 }
 
@@ -176,7 +178,8 @@ function open(key) {
   if (!s) return;
   if (stopping.has(key)) return stopping.get(key).then(() => open(key)); // attaching mid-stop would be cut off
   if (marks.get(key) === 'finished') { marks.delete(key); saveMarks(); push(); }
-  if (!s.id) return say('Open in another tab. Type /bg there first.');
+  lastKey = key;
+  if (!s.id) return showTab(s.pid).then(problem => { if (problem) { showWindow(); say(problem); } }, e => say(`Could not show its tab: ${e.message}`));
   if (openKey === key && panel === 'open') return;
   message = '';
   openKey = key;
@@ -193,11 +196,12 @@ async function finish(running) {
   refresh();
 }
 
-function openNext() {
-  showWindow();
-  const s = nextNeeding(sessions, needing, openKey);
+// Opens a session from outside the window. One in another tab doesn't need the window.
+function goTo(s) {
+  if (!s || s.id) showWindow();
   if (s) open(s.key);
 }
+const openNext = () => goTo(nextNeeding(sessions, needing, lastKey));
 
 // Starts in a room's project, or asks for a folder.
 async function start(room) {

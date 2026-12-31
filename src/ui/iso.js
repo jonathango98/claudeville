@@ -329,7 +329,7 @@ function floorPlan(s, view) {
 // ---- What robots can use ----
 
 // Things a robot stands in front of, and whether that is work or rest.
-const STAND = { desk: 'work', counter: 'work', table: 'work', whiteboard: 'work', stove: 'work', printer: 'work', rack: 'work', cabinet: 'work', planter: 'work', van: 'work', bakery: 'rest', wardrobe: 'rest', bookcase: 'rest', fridge: 'rest', water: 'rest', guitar: 'rest' };
+const STAND = { desk: 'work', counter: 'work', table: 'work', whiteboard: 'work', stove: 'work', printer: 'work', rack: 'work', cabinet: 'work', planter: 'work', van: 'work', assembler: 'work', containers: 'work', servers: 'work', browser: 'work', bigPhone: 'work', camera: 'work', arcade: 'rest', crabTank: 'rest', bakery: 'rest', wardrobe: 'rest', bookcase: 'rest', fridge: 'rest', water: 'rest', guitar: 'rest' };
 // Seats: how far out from the back a robot sits, and how high (its middle and its top if not given).
 const SEATS = { chair: { deep: 7, high: 14.5 }, stool: { deep: 6.5 }, barstool: { deep: 6 }, sofa: { deep: 16, high: 13 }, bench: { deep: 8, high: 12.5 }, beanbag: { deep: 13, high: 9 }, seat: { deep: 6, high: 11 }, booth: { deep: 12, high: 13 }, log: {} };
 

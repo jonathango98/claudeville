@@ -6,6 +6,7 @@ const DOT = { needs: '#ff4d42', active: '#ffd42e', waiting: '#dfe8ee' };
 const INK = '#1e141a';
 const TOP = 52; // height of the bar over the canvas
 const SHARP = 3; // art is enlarged this much in whole pixels before it is scaled smoothly to size
+const TALL = 4; // robots are enlarged this much, so they stand a third bigger than the art around them
 const BUILD = 2; // seconds a room takes to furnish itself
 const SHOW = 3.6; // seconds the camera stays on a new project
 const SPEED = 26; // robot steps per second
@@ -22,6 +23,19 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => x * x * (3 - 2 * x);
 const sheet = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+// The small speech bubble of a robot that needs you while another one talks.
+const mark = sheet(17, 21);
+for (let y = 0; y < 21; y++) for (let x = 0; x < 17; x++) {
+  const tail = y > 15;
+  const inside = tail ? Math.abs(x - 8) <= 20 - y : !((x === 0 || x === 16) && (y === 0 || y === 15));
+  if (!inside) continue;
+  const rim = tail ? Math.abs(x - 8) === 20 - y : x === 0 || y === 0 || x === 16 || (y === 15 && Math.abs(x - 8) > 4);
+  const bang = x > 6 && x < 10 && ((y > 2 && y < 10) || y === 11 || y === 12);
+  const g = mark.getContext('2d');
+  g.fillStyle = rim ? INK : bang ? '#e8342c' : '#ffffff';
+  g.fillRect(x, y, 1, 1);
+}
 
 export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) {
   const g = canvas.getContext('2d');
@@ -125,39 +139,41 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
     return s.key === room.talker;
   }
 
-  function stamp(room, actor, s, tick, t) {
-    const { art, now } = room;
+  function shade({ art, now }, actor) { // its shadow, only on the floor
+    const [i, j] = onScreen(art, actor.at);
+    for (let y = -6; y <= 6; y++) for (let x = -18; x <= 18; x++) {
+      if ((x / 18) ** 2 + (y / 6.5) ** 2 > 1 || i + x < 0 || i + x >= art.w) continue;
+      const q = (j + y) * art.w + i + x;
+      if (q >= 0 && q < art.depth.length && Math.abs(art.depth[q]) < 1.5) for (let c = 0; c < 3; c++) now.data[q * 4 + c] *= 0.68;
+    }
+  }
+
+  function stamp(room, b, actor, s, tick, t) {
+    const { art } = room;
     const [i, j] = onScreen(art, actor.at);
     const lift = Math.round(actor.lift);
     const drop = reduce.matches ? 0 : Math.round((1 - clamp((clock - actor.born) / 0.45)) ** 2 * 90);
     const hop = s.kind === 'needs' && !drop ? Math.round(Math.abs(Math.sin(t * 5)) * 4) : 0;
-    const set = (x, y, r, gr, b) => { if (x >= 0 && y >= 0 && x < art.w && y < art.h) now.data.set([r, gr, b, 255], (y * art.w + x) * 4); };
-    for (let y = -5; y <= 5; y++) for (let x = -14; x <= 14; x++) { // shadow, only on the floor
-      if ((x / 14) ** 2 + (y / 5) ** 2 > 1) continue;
-      const q = (j + y) * art.w + i + x;
-      if (q >= 0 && q < art.depth.length && Math.abs(art.depth[q]) < 1.5) for (let c = 0; c < 3; c++) now.data[q * 4 + c] *= 0.68;
-    }
     const pixels = sprite(actor, tick);
-    for (let y = 0; y < BODY.h; y++) for (let x = 0; x < BODY.w; x++) {
-      const p = (y * BODY.w + x) * 4;
+    actor.canvas ??= sheet(BODY.w * TALL, BODY.h * TALL);
+    const body = actor.canvas.getContext('2d');
+    const image = (actor.image ??= new ImageData(BODY.w * TALL, BODY.h * TALL));
+    const [left, top] = [i * SHARP - (BODY.x + 16) * TALL, (j + 2 - drop - lift) * SHARP - (BODY.y + 32) * TALL];
+    image.data.fill(0);
+    for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+      const p = (Math.floor(y / TALL) * BODY.w + Math.floor(x / TALL)) * 4;
       if (!pixels[p + 3]) continue;
-      const up = BODY.y + 32 - y;
-      const [a, b] = [i + x - BODY.x - 16, j - up + 2 - drop - lift];
-      if (a < 0 || b < 0 || a >= art.w || b >= art.h || art.depth[b * art.w + a] > up + lift + 7) continue;
-      set(a, b, pixels[p], pixels[p + 1], pixels[p + 2]);
+      const [a, c] = [Math.floor((left + x) / SHARP), Math.floor((top + y) / SHARP)];
+      const up = ((BODY.y + 32) * TALL - y) / SHARP; // height over its feet
+      if (a < 0 || c < 0 || a >= art.w || c >= art.h || art.depth[c * art.w + a] > up + lift + 7) continue; // behind furniture
+      image.data.set(pixels.subarray(p, p + 4), (y * image.width + x) * 4);
     }
-    actor.top = actor.head = j - 38 - drop - lift;
-    if (s.kind === 'needs' && !drop && !speaks(room, s)) { // a speech bubble no furniture can cover
-      const [a, b] = [i - 8, j - 62 - hop - lift];
-      for (let y = 0; y < 21; y++) for (let x = 0; x < 17; x++) {
-        const tail = y > 15;
-        const inside = tail ? Math.abs(x - 8) <= 20 - y : !((x === 0 || x === 16) && (y === 0 || y === 15));
-        if (!inside) continue;
-        const rim = tail ? Math.abs(x - 8) === 20 - y : x === 0 || y === 0 || x === 16 || (y === 15 && Math.abs(x - 8) > 4);
-        const mark = x > 6 && x < 10 && ((y > 2 && y < 10) || y === 11 || y === 12);
-        set(a + x, b + y, ...rgb(rim ? INK : mark ? '#e8342c' : '#ffffff'));
-      }
-      actor.top = b;
+    body.putImageData(image, 0, 0);
+    b.drawImage(actor.canvas, left, top);
+    actor.top = actor.head = j - 50 - drop - lift;
+    if (s.kind === 'needs' && !drop && !speaks(room, s)) { // no furniture can cover this
+      actor.top = j - 74 - hop - lift;
+      b.drawImage(mark, (i - 8) * SHARP, actor.top * SHARP, mark.width * SHARP, mark.height * SHARP);
     }
   }
 
@@ -256,15 +272,15 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
           now.data[c] += (day * (1.2 + Math.sin(t * 3) * 0.08) - now.data[c]) * perch;
         }
       }
-      group.map(s => [actors.get(s.key), s]).filter(([a]) => a?.at && clock >= a.born)
-        .sort(([a], [b]) => a.at[0] + a.at[1] - b.at[0] - b.at[1])
-        .forEach(([actor, s]) => stamp(room, actor, s, tick, t));
     }
+    const here = age <= BUILD ? [] : group.map(s => [actors.get(s.key), s]).filter(([a]) => a?.at && clock >= a.born).sort(([a], [b]) => a.at[0] + a.at[1] - b.at[0] - b.at[1]);
+    for (const [actor] of here) shade(room, actor);
     room.flat.getContext('2d').putImageData(now, 0, 0);
     const b = room.big.getContext('2d');
     b.imageSmoothingEnabled = false;
     b.clearRect(0, 0, room.big.width, room.big.height);
     b.drawImage(room.flat, 0, 0, room.big.width, room.big.height);
+    for (const [actor, s] of here) stamp(room, b, actor, s, tick, t);
   }
 
   function burst(x, y) {
@@ -414,7 +430,7 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
         if (clock < actor.born) continue;
         const [i, j] = onScreen(room.art, actor.at);
         const [ax, ay] = screen(room.x + i, room.y + j);
-        targets.push({ key: s.key, x0: ax - 17 * cam.k, x1: ax + 17 * cam.k, y0: screen(0, room.y + actor.top)[1], y1: ay + 3 });
+        targets.push({ key: s.key, x0: ax - 22 * cam.k, x1: ax + 22 * cam.k, y0: screen(0, room.y + actor.top)[1], y1: ay + 3 });
         if (speaks(room, s)) names.push(bubble(s, ax, screen(0, room.y + actor.head)[1]));
       }
     }

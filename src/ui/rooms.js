@@ -6,7 +6,7 @@ import { ROOMS } from './mine.js';
 
 const { herring, plank, check, concrete } = FLOORS;
 const { plain, diamond, stripe, brick, panel } = WALLS;
-const { code, bars, video } = SCREENS;
+const { code, bars } = SCREENS;
 const paint = (rows, colors, bg, scale) => f.pic(rows, colors, bg, scale);
 
 const THEMES = {
@@ -38,13 +38,18 @@ const LOOKS = [
   { color: '#ffd06a', wall: brick('#c98a68', '#6b4030'), floor: concrete('#a39a92'), c: '#7d5638', d: '#4f8f8a' },
   { color: '#7fe0d0', wall: plain('#7fb5b0', '#3f6f6f'), floor: herring('#d3a56a', 7), c: '#fbf6e8', d: '#d6603a' },
 ];
-// What the folder holds decides the centerpiece.
+// What the folder holds decides the centerpiece: one thing big enough to tell a room by from across the house. The first match counts.
 const CORNERS = {
-  robot: ({ F }) => { F(60, 54, 0, f.table, 48, 32, 18, '#c4cad0'); F(66, 58, 18, q => f.arm(q, [[6, 8, 3], [6, 8, 18], [18, 12, 30], [32, 14, 18]])); },
-  video: ({ F }) => { F(60, 58, 0, f.tripod, 38); F(92, 62, 0, f.stool); F(96, 65, 14, f.laptop, video(3)); },
-  data: ({ F }) => { F(60, 54, 0, f.rack, { w: 24, h: 44 }); F(88, 56, 0, f.cabinet, { h: 32, n: 3 }); },
-  web: ({ F }, k) => { F(56, 56, 0, f.table, 48, 28, 18, k.c); F(60, 60, 18, f.laptop, code()); F(84, 62, 18, f.papers, 3, 4); },
-  docs: ({ F }, k) => { F(56, 56, 0, f.table, 44, 28, 18, k.c); F(60, 60, 18, f.pile, 5, 16); F(82, 62, 18, f.papers, 5, 5); },
+  robot: F => F(58, 56, 0, f.assembler),
+  game: F => F(62, 54, 0, f.arcade),
+  rust: F => F(54, 58, 0, f.crabTank),
+  phone: F => F(62, 60, 0, f.bigPhone),
+  video: F => F(60, 58, 0, f.camera),
+  data: F => F(54, 56, 0, f.servers),
+  docker: F => F(54, 54, 0, f.containers),
+  python: F => F(58, 54, 0, f.snake),
+  web: (F, k) => F(52, 60, 0, f.browser, k.d),
+  docs: F => F(56, 56, 0, f.tomes),
 };
 export const TAGS = Object.keys(CORNERS);
 
@@ -53,15 +58,15 @@ function freshRoom(name, tags = []) {
   const k = pick(LOOKS, seed, 3);
   const sky = pick(['garden', 'city', 'hills'], seed, 1);
   const word = name.replace(/[^a-z0-9]/gi, ' ').trim().split(' ')[0].toUpperCase().slice(0, 9);
-  return { ...k, build(tools) {
-    const { L, R, F } = tools;
+  return { ...k, build({ L, R, F }) {
     const flip = chance(seed, 6) > 0.5;
     const [A, B] = flip ? [L, R] : [R, L];
     A(8, 0, 0, f.bookcase, { w: 38, h: 60 + (seed % 3) * 9, c: k.c, rows: [seed, seed + 1, seed + 2] });
     A(56, 0, 38, f.window, 36, 38, sky); A(52, 3, 0, f.desk, 50, 24, 24, k.c); A(60, 5, 24, f.monitor, tags.includes('data') ? bars() : code(), 26, 17); A(62, 18, 24, f.keyboard); A(66, 32, 0, f.chair, k.d); A(110, 0, 44, f.clock, 9); A(112, 6, 0, f.plant, 1.2, k.d, '#5f9a4c', seed);
-    B(18, 0, 58, f.sign, word || 'HELLO', '#fff4d6', tint(k.d, 0.7)); B(17, 3, 0, f.sofa, 48, k.d, tint(k.d, 1.15)); B(70, 0, 40, f.corkboard, 44, 32, seed); B(68, 3, 0, f.cabinet, { w: 20, h: 28, c: k.d, n: 3 }); B(92, 3, 0, f.crate); B(120, 4, 0, f.lamp);
+    B(18, 0, 58, f.sign, word || 'HELLO', '#fff4d6', tint(k.d, 0.7)); B(17, 3, 0, f.sofa, 48, k.d, tint(k.d, 1.15)); B(70, 0, 40, f.corkboard, 44, 32, seed); if (seed % 2) B(68, 3, 0, f.cabinet, { w: 20, h: 28, c: k.d, n: 3 }); else B(72, 3, 0, f.crate);
+    B(120, 4, 0, f.lamp);
     F(46, 46, 0, f.rug, 66, 60, tint(k.d, 1.1), k.c);
-    CORNERS[TAGS.find(t => tags.includes(t)) ?? 'docs'](tools, k);
+    CORNERS[TAGS.find(t => tags.includes(t)) ?? 'docs'](F, k);
     F(122, 122, 0, f.openBox);
   } };
 }

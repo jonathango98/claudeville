@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyNeeding, newlyOverdue, nextNeeding, parseLimits, roomDir, roomOf, tagsFor, view } from './src/sessions.js';
+import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyNeeding, newlyOverdue, nextNeeding, parseLimits, roomDir, roomOf, view } from './src/sessions.js';
+import { tagsFor } from './src/ui/tags.js';
 import { appOf } from './src/tabs.js';
 import { rowsFor } from './src/ui/limits.js';
 import { clearOf, middle, render, route } from './src/ui/iso.js';
@@ -222,6 +223,7 @@ test('only projects with a session get a room, one each, furnished by content', 
   assert.deepEqual(listRooms([]), []);
   assert.deepEqual(tagsFor(['package.json', 'src']), ['web']);
   assert.deepEqual(tagsFor(['clip.mp4', 'data']), ['video', 'data']);
+  assert.deepEqual(['Cargo.toml', 'Dockerfile', 'project.godot', 'pyproject.toml', 'ios', 'README.md'].map(name => tagsFor([name])), [['rust'], ['docker'], ['game'], ['python'], ['phone'], []]);
 });
 
 test('every room fits its frame and has reachable places for ten robots', () => {

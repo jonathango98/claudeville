@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { THEMED } from './ui/rooms.js';
+import { tagsFor } from './ui/tags.js';
 
 const run = promisify(execFile);
 const described = new Map(); // room id -> what the window draws it from
@@ -105,17 +106,6 @@ export function roomOf(dir) {
 }
 
 export const roomDir = id => resolve(config.projects, id);
-
-// What a project's folder holds, for furnishing a room nobody designed.
-const SIGNS = {
-  robot: /^(urdf|package\.xml|robot.*|colcon.*|worlds|webots.*)$|robot|gym/i,
-  video: /\.(mp4|mov|webm)$|^(footage|remotion\.config\..*)$/i,
-  data: /\.(csv|parquet|db|sqlite|mcap|hdf5|ipynb)$|^(data|datasets?|checkpoints)$/i,
-  web: /^(package\.json|index\.html)$/i,
-};
-export function tagsFor(names) {
-  return Object.keys(SIGNS).filter(tag => names.some(name => SIGNS[tag].test(name)));
-}
 
 // One room for each project with a session: designed ones first, in their usual order, then the rest.
 export function listRooms(sessions) {

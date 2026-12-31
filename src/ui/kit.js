@@ -320,6 +320,107 @@ export function arm(s, joints, c = '#d9dee2', joint = '#4f9fd0', thick = 3.4) {
   s.box(a - 4, b - 1.5, z - 9, 2, 3, 7, '#3a3d47'); s.box(a + 2, b - 1.5, z - 9, 2, 3, 7, '#3a3d47');
 }
 
+// ---- Centerpieces: one big thing that says what a project is ----
+
+export function assembler(s) { // a factory robot arm holding a part
+  s.cyl(17, 15, 0, 15, 5, (u, v, side) => (side === 'top' ? '#4b4f5a' : Math.floor(u / 5) % 2 ? '#ffcf3a' : '#2a2a33'));
+  s.cyl(17, 15, 5, 9, 7, '#c9d0d6');
+  arm(s, [[17, 15, 14], [8, 13, 40], [30, 17, 56], [44, 19, 36]], '#f08a3c', '#33343d', 5);
+  s.box(39, 14, 17, 10, 10, 10, '#4aa3ff');
+}
+export function arcade(s, c = '#7a4fa8') {
+  s.box(0, 0, 0, 32, 25, 25, face((u, v) => (v > 8 && v < 18 && u > 7 && u < 25 ? (u < 16 ? '#ffcf3a' : '#ff5546') : c), c));
+  s.box(0, 0, 25, 32, 11, 34, c);
+  s.box(3, 11, 30, 26, 0.6, 23, face((u, v, side, t = 0) => {
+    const [i, j] = [Math.floor(u / 2), Math.floor(v / 2)];
+    if (j === 10) return Math.abs(i - 6 - Math.round(Math.sin(t) * 4)) < 2 ? '#7ce0a0' : '#141826';
+    const k = i - (Math.floor(t * 2) % 2);
+    return j > 0 && j < 7 && j % 2 && k > 0 && k < 11 && k % 3 ? ['#ff86c0', '#ffd42e', '#6fc3ff'][(j - 1) / 2] : '#141826';
+  }, '#141826'), { glow: true, live: true });
+  s.box(0, 11, 25, 32, 14, 3, '#2a2a33');
+  s.cyl(8, 18, 28, 0.9, 5, '#aab2ba'); s.ball(8, 18, 34, 2.4, 2.4, 2.4, '#ff4d42');
+  for (const [a, k] of [[17, '#ffd42e'], [22, '#4aa3ff'], [27, '#43c978']]) s.cyl(a, 18, 28, 1.8, 1.4, k, { glow: true });
+  s.box(-1, 0, 57, 34, 16, 11, face((u, v) => (ink('PLAY', 10, 3, u, v) ? '#2a2a33' : '#ffd42e'), '#ffb14a'), { glow: true });
+  s.light(16, 26, 42, 66, '#ff9de0');
+}
+const CRAB = ['.o.......o.', 'oo.w...w.oo', 'o..o...o..o', '.ooooooooo.', '..ooooooo..', '.o.ooooo.o.', 'o..o...o..o'];
+export function crabTank(s) {
+  s.box(0, 0, 0, 52, 26, 15, face((u, v) => (u % 26 === 0 || v === 1 ? '#5b3b28' : u % 26 === 13 && v > 5 && v < 9 ? '#f0d9a8' : '#8a5638'), '#8a5638'));
+  s.box(1, 1, 15, 50, 24, 33, (u, v, side, t = 0) => {
+    if (side === 'top') return (u + v) % 9 < 2 ? '#d8f4f6' : '#8fd8e4';
+    if (v < 2 || v > 31) return '#33343d';
+    if (v > 26) return chance(u, v) > 0.7 ? '#e8cf94' : '#d9b973';
+    if (side === 'front') {
+      const [i, j] = [Math.floor((u - 14 - Math.round(Math.sin(t * 0.8) * 7)) / 2), Math.floor((v - 13) / 2)];
+      const c = CRAB[j]?.[i];
+      if (c === 'o') return '#f2602c';
+      if (c === 'w') return '#ffffff';
+    }
+    if ((u === 6 || u === 7 + (v % 6 > 2 ? 1 : 0) || u === 43 + (v % 8 > 3 ? 1 : 0)) && v > 14) return '#4f9f5f';
+    return (u * 7 + v + Math.floor(t * 8)) % 41 === 0 ? '#e6fbff' : v < 9 ? '#6fc8dc' : '#4fa9c8';
+  }, { glow: true, live: true });
+  s.box(0, 0, 47, 52, 3, 4, '#33343d');
+  s.light(26, 30, 32, 60, '#8fe4ff');
+}
+export function containers(s) {
+  const one = (a, b, z, w, d, c) => s.box(a, b, z, w, d, 17, (u, v, side) => (side === 'top' ? (u % 6 ? c : tint(c, 0.88)) : v < 2 || v > 14 ? tint(c, 0.75) : side === 'front' && u === Math.floor(w / 2) && d > w ? tint(c, 0.6) : u % 4 < 2 ? tint(c, 0.86) : c));
+  one(0, 0, 0, 52, 17, '#2f7fc4'); one(0, 18, 0, 52, 17, '#d9572c');
+  one(4, 3, 17, 48, 17, '#43a978'); one(-1, 6, 34, 44, 17, '#ffc531');
+}
+export function servers(s) {
+  s.put('R', 0, 0, 0, rack, { w: 26, h: 64 }); s.put('R', 26, 0, 0, rack, { w: 26, h: 48, c: '#4b5a78' });
+}
+export function snake(s, c = '#3f78b5', d = '#ffd24a') {
+  const ring = (r, z, n) => { for (let i = 0; i < n; i++) { const turn = (i / n) * Math.PI * 2; s.ball(20 + Math.cos(turn) * r, 20 + Math.sin(turn) * r, z, 5.4, 5.4, 5, i % 4 < 2 ? c : d, { soft: true }); } };
+  ring(16, 5, 26); ring(12.5, 13, 20); ring(9, 21, 15); ring(5, 28, 9);
+  for (let k = 0; k < 7; k++) s.ball(20 + k * 0.6, 20 + k * 0.6, 30 + k * 3, 4.6, 4.6, 4, k % 4 < 2 ? c : d, { soft: true });
+  s.ball(26, 26, 53, 8, 8, 5.6, c);
+  s.ball(33, 25, 56, 2, 2, 2.2, '#ffffff', { glow: true }); s.ball(25, 33, 56, 2, 2, 2.2, '#ffffff', { glow: true });
+  s.ball(34.4, 25.6, 56, 1, 1, 1.3, INKY); s.ball(25.6, 34.4, 56, 1, 1, 1.3, INKY);
+  s.box(31, 31, 50, 6, 1.4, 1, '#ff4d6a', { cast: false }); s.box(31, 31, 50, 1.4, 6, 1, '#ff4d6a', { cast: false });
+}
+const INKY = '#1e141a';
+export function bigPhone(s) {
+  s.box(-3, -2, 0, 38, 16, 5, '#d9d2c4');
+  s.box(0, 2, 5, 32, 6, 58, '#2a2a33');
+  s.box(2, 8, 8, 28, 0.6, 52, face((u, v, side, t = 0) => {
+    if (v < 4) return u > 9 && u < 18 ? '#141826' : '#7fc4ff';
+    const [i, j] = [u - 3, v - 7];
+    if (i >= 0 && i % 8 < 6 && i < 24 && j >= 0 && j % 9 < 6 && j < 27) return pick(['#ff5546', '#ffd42e', '#43c978', '#ffffff', '#ff86c0', '#7a4fa8'], Math.floor(i / 8), Math.floor(j / 9) + 3);
+    if (v > 40 && v < 48 && u > 2 && u < 25) return i % 8 < 6 && v < 47 ? '#eaf6ff' : '#4f93d8';
+    return (u + v + Math.floor(t * 6)) % 40 === 0 ? '#a9dcff' : v > 25 ? '#5fa8ec' : '#7fc4ff';
+  }, '#2a2a33'), { glow: true, live: true });
+  s.light(16, 24, 34, 64, '#9fd0ff');
+}
+export function camera(s) { // a film camera with its two reels
+  for (const [a, b] of [[2, 22], [34, 18], [18, 0]]) for (let k = 0; k < 9; k++) s.cyl(18 + (a - 18) * (1 - k / 9), 12 + (b - 12) * (1 - k / 9), (k / 9) * 28, 1.4, 4, '#7a4d31', { soft: true });
+  s.box(4, 5, 28, 28, 14, 17, face((u, v) => (u > 20 && v > 3 && v < 7 ? '#ff4d42' : v === 13 ? '#6d7480' : '#33343d'), '#33343d'));
+  s.cyl(13, 19, 36, 6, 6, '#17161b', { axis: 'b' }); s.cyl(13, 25, 36, 7, 2, '#4b4f5a', { axis: 'b' }); s.cyl(13, 27, 36, 4.6, 0.6, '#6fc3ff', { axis: 'b', glow: true });
+  for (const [a, z] of [[7, 54], [27, 53]]) s.cyl(a, 9, z, 10, 5, (u, v, side, t = 0) => {
+    const [x, y] = [u - 10, v - 10];
+    const far = Math.hypot(x, y);
+    return far < 2 || (far > 3.5 && far < 8 && Math.cos((Math.atan2(y, x) + t) * 3) > 0.35) ? '#17161b' : '#c4cad0';
+  }, { axis: 'b', live: true });
+}
+export function browser(s, c = '#ff7a5c') {
+  for (const a of [4, 46]) s.box(a, 0, 0, 4, 14, 5, '#4b4f5a');
+  s.box(0, 4, 5, 54, 5, 44, '#e9e4da');
+  s.box(1, 9, 6, 52, 0.6, 42, face((u, v, side, t = 0) => {
+    if (v < 7) return [4, 8, 12].some(a => Math.hypot(u - a, v - 3) < 1.6) ? ['#ff5546', '#ffc531', '#43c978'][Math.round(u / 4) - 1] : u > 17 && u < 48 && v > 1 && v < 6 ? '#ffffff' : '#c9c3b8';
+    if (v < 20) return u > 5 && u < 25 && (v === 11 || v === 12 || v === 15) ? '#ffffff' : c;
+    if (v < 23) return '#fbf6e8';
+    const k = Math.floor((u - 3) / 16);
+    return (u - 3) % 16 < 14 && u > 2 && u < 51 && v < 39 ? (v < 32 ? ['#8fd0f0', '#ffd98a', '#c7e6a4'][k] : v % 3 ? '#fbf6e8' : '#b9b3a8') : '#fbf6e8';
+  }, '#e9e4da'), { glow: true, live: true });
+  s.light(27, 26, 26, 66, '#fff0c8');
+}
+export function tomes(s) { // a tower of giant books with a lit lamp on top
+  [['#b5443c', 0, 0, 44, 30], ['#3f6f8f', 4, 2, 38, 28], ['#e3bd55', 1, 1, 40, 27], ['#5d8a57', 6, 3, 33, 25]].forEach(([c, a, b, w, d], i) => {
+    s.box(a, b, i * 10, w, d, 10, (u, v, side) => (side === 'top' ? (u > 4 && u < w - 4 && (v === 4 || v === d - 5) ? tint(c, 1.35) : c) : v < 2 || v > 7 ? c : side === 'front' ? (u < 3 ? c : v % 2 ? '#f6ecd6' : '#d9cdb2') : u > 8 && u < d - 8 ? tint(c, 1.35) : c));
+  });
+  s.put('R', 18, 12, 40, deskLamp);
+}
+
 // ---- What screens show. t is undefined while nothing is being worked on. ----
 
 export const SCREENS = {

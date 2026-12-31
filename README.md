@@ -9,6 +9,7 @@ See all your Claude Code sessions in one place, as robots in a house. Each proje
 - **Live status:** see which sessions are working, idle, or waiting for you.
 - **Built-in terminal:** click a robot to open its conversation.
 - **Alerts:** get a notification when a session needs you, with the reason, and when one has been quiet for 10 minutes. The Dock icon counts the ones that need you.
+- **Menu bar:** a small robot shows how many sessions need you. Click it to open any of them.
 - **Usage meter:** keep an eye on your Claude usage limits.
 - **Automatic rooms:** each project gets a furnished room based on the files in it.
 

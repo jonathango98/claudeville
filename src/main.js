@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { BrowserWindow, Menu, Notification, app, dialog, globalShortcut, ipcMain, shell } from 'electron';
 import pty from 'node-pty';
 import { HOME, IDLE_MIN, NO_CLAUDE, SLEEP_MIN, canSleep, cleanSettings, config, configure, envFor, inWork, kind, listProcesses, listRooms, listSessions, markFinished, newlyNeeding, newlyOverdue, nextNeeding, projectDir, readLimits, removeSession, roomDir, stopSession, view } from './sessions.js';
+import { createMenubar } from './menubar.js';
 import { showTab } from './tabs.js';
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -19,6 +20,7 @@ if (app.isPackaged) {
 }
 
 let win;
+let menubar;
 let sessions = [];
 let loaded = false;
 let message = '';
@@ -79,7 +81,9 @@ const send = (channel, data) => { if (win && !win.isDestroyed()) win.webContents
 const find = key => sessions.find(s => s.key === key);
 
 function push() {
-  send('state', { sessions: sessions.map(s => ({ ...view(s, quiet.get(s.key)?.alerted, marks.get(s.key) === 'finished'), name: nameOf(s) })), rooms: listRooms(sessions), loaded, message, limits, panel, openKey });
+  const views = sessions.map(s => ({ ...view(s, quiet.get(s.key)?.alerted, marks.get(s.key) === 'finished'), name: nameOf(s) }));
+  menubar?.(views);
+  send('state', { sessions: views, rooms: listRooms(sessions), loaded, message, limits, panel, openKey });
   app.dock?.setBadge(String(sessions.filter(s => kind(s) === 'needs').length || ''));
 }
 
@@ -367,6 +371,7 @@ app.whenReady().then(() => {
     { role: 'windowMenu' },
   ]));
   createWindow();
+  menubar = createMenubar({ onPick: key => goTo(find(key)), onShow: reopen });
   if (!globalShortcut.register(NEXT, openNext)) console.error(`${NEXT} is taken by another app`); // the menu still works
   setInterval(() => { if (win.isFocused() || sessions.some(s => kind(s) === 'active')) refresh(); }, 4000); // a working session can need you any moment
   setInterval(() => { if (!win.isFocused()) refresh(); }, 15_000);

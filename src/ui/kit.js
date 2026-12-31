@@ -421,6 +421,49 @@ export function tomes(s) { // a tower of giant books with a lit lamp on top
   s.put('R', 18, 12, 40, deskLamp);
 }
 
+export function gopher(s, c = '#6fcbe0') {
+  for (const a of [9, 25]) s.ball(a + 2, 25, 3, 6, 7, 3.4, '#e8c9a0');
+  s.ball(19, 15, 25, 17, 14, 25, c); s.ball(19, 17, 42, 15, 13, 14, c);
+  for (const a of [6, 32]) { s.ball(a, 12, 54, 4.4, 3.4, 4.4, c); s.ball(a, 14, 54, 2.4, 2.6, 2.4, '#3d8ea3'); s.ball(a + (a < 19 ? -4 : 4), 20, 26, 3.6, 4, 6, '#e8c9a0'); }
+  for (const a of [12, 26]) { s.ball(a, 27, 46, 6, 5, 6.4, '#ffffff', { glow: true }); s.ball(a + 1, 31.4, 46, 2.4, 1.8, 2.8, INKY); }
+  s.ball(19, 30, 38, 5, 3.6, 3.4, '#e8c9a0'); s.ball(19, 33, 40, 2.6, 1.8, 2, INKY); s.box(16.6, 31, 32, 4.8, 2, 4, '#ffffff');
+}
+export function coffeeMachine(s, c = '#c8433a') {
+  s.box(0, 0, 0, 44, 27, 16, face((u, v) => (u % 22 === 0 || v === 1 ? '#5b3b28' : u % 22 === 11 && v > 5 && v < 9 ? '#f0d9a8' : '#8a5638'), '#8a5638'));
+  s.box(2, 2, 16, 40, 23, 4, '#4b4f5a'); s.box(2, 2, 20, 40, 9, 18, tint(c, 0.8));
+  s.box(1, 1, 38, 42, 24, 15, face((u, v) => (v === 0 || v === 14 ? '#e9e4da' : Math.hypot(u - 9, v - 7) < 4 ? (Math.hypot(u - 9, v - 7) < 3 ? '#fbf6e8' : '#8c949c') : u > 18 && u < 38 && v > 4 && v < 10 ? (u % 5 < 3 ? '#ffd42e' : c) : c), c));
+  for (const a of [12, 31]) { s.cyl(a, 18, 33, 4, 5, '#c4cad0'); s.box(a - 1, 21, 34, 2.4, 9, 2, '#33343d'); s.cyl(a, 18, 25, 0.8, 8, '#6b3f26', { cast: false }); s.put('R', a - 3, 15, 20, mug); }
+  for (let i = 0; i < 4; i++) s.put('R', 6 + i * 8, 6, 53, mug, i % 2 ? '#8fd0f0' : '#f3ead8');
+  s.light(22, 28, 28, 40);
+}
+export function gem(s, c = '#e0263c') { // a cut ruby on a stand
+  s.box(6, 6, 0, 30, 30, 9, '#4b4f5a'); s.box(9, 9, 9, 24, 24, 3, '#e8c46a');
+  const cut = (u, v) => tint(c, [0.72, 1, 1.35, 0.88][Math.floor(u / 7 + 40) % 4]);
+  s.cyl(21, 21, 12, 3, 26, cut, { r2: 20, glow: true }); s.cyl(21, 21, 38, 20, 9, (u, v, side) => (side === 'top' ? '#ff9aa6' : tint(c, [1.4, 0.9, 1.15][Math.floor(u / 9 + 30) % 3])), { r2: 12, glow: true });
+  s.ball(27, 30, 43, 2, 2, 3, '#ffffff', { glow: true });
+  s.light(21, 24, 32, 62, '#ff7a8a');
+}
+export function chip(s) { // a giant processor on its edge
+  s.box(2, 2, 0, 44, 12, 5, '#4b4f5a');
+  for (let i = 0; i < 6; i++) { s.box(-3, 5, 11 + i * 7, 54, 3, 3, '#e8c46a'); s.box(5 + i * 7, 5, 5, 3, 3, 52, '#e8c46a'); }
+  s.box(0, 3, 8, 48, 7, 46, '#2f7a5a');
+  s.box(8, 10, 16, 32, 2, 30, face((u, v, side, t = 0) => (ink('C++', 0, 0, Math.floor((u - 5) / 2), Math.floor((v - 9) / 2)) ? '#ffffff' : u === 1 || v === 1 || u === 30 || v === 28 ? '#6d7480' : v === 25 && u > 3 && u < 28 && u % 4 < 2 ? (Math.floor(t * 4 + u / 4) % 3 ? '#2f7a5a' : '#5fe0b0') : '#23262e'), '#33343d'), { glow: true, live: true });
+  s.light(24, 24, 30, 48, '#8ff0c8');
+}
+
+// Any piece at a smaller size, like a toy of it.
+export function mini(s, k, draw, ...args) {
+  const tex = c => (typeof c === 'function' ? (u, v, ...rest) => c(Math.floor(u / k), Math.floor(v / k), ...rest) : c);
+  draw({
+    ...s,
+    box: (a, b, z, w, d, h, c, opts) => s.box(a * k, b * k, z * k, w * k, d * k, h * k, tex(c), opts),
+    cyl: (a, b, z, r, len, c, { r2 = r, ...opts } = {}) => s.cyl(a * k, b * k, z * k, r * k, len * k, tex(c), { ...opts, r2: r2 * k }),
+    ball: (a, b, z, ra, rb, rz, c, opts) => s.ball(a * k, b * k, z * k, ra * k, rb * k, rz * k, tex(c), opts),
+    light: (a, b, z, reach, c) => s.light(a * k, b * k, z * k, reach * k, c),
+    put: (wall, a, b, z, piece, ...rest) => s.put(wall, a * k, b * k, z * k, mini, k, piece, ...rest),
+  }, ...args);
+}
+
 // ---- What screens show. t is undefined while nothing is being worked on. ----
 
 export const SCREENS = {

@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { THEMED } from './ui/rooms.js';
-import { tagsFor } from './ui/tags.js';
+import { languageOf, tagsFor } from './ui/tags.js';
 
 const run = promisify(execFile);
 const described = new Map(); // room id -> what the window draws it from
@@ -107,6 +107,25 @@ export function roomOf(dir) {
 
 export const roomDir = id => resolve(config.projects, id);
 
+// How many files a project has in each language. It stops early in a huge one, because this runs while the window waits.
+const SKIP = /^(\..*|node_modules|dist|build|out|target|vendor|venv|env|__pycache__|install|log|Pods)$/;
+export function languagesIn(dir, most = 2000) {
+  const count = {};
+  const folders = [[dir, 0]];
+  for (let seen = 0; folders.length && seen < most;) {
+    const [at, deep] = folders.shift();
+    let entries = [];
+    try { entries = readdirSync(at, { withFileTypes: true }); } catch { /* not readable: skip it */ }
+    for (const entry of entries.slice(0, most - seen)) {
+      const language = entry.isFile() && languageOf(entry.name);
+      if (language) count[language] = (count[language] ?? 0) + 1;
+      if (entry.isDirectory() && deep < 4 && !SKIP.test(entry.name)) folders.push([join(at, entry.name), deep + 1]);
+    }
+    seen += entries.length;
+  }
+  return count;
+}
+
 // One room for each project with a session: designed ones first, in their usual order, then the rest.
 export function listRooms(sessions) {
   const used = new Set(sessions.map(s => roomOf(projectDir(s))).sort());
@@ -115,7 +134,7 @@ export function listRooms(sessions) {
       const dir = roomDir(id);
       let names = [];
       if (!THEMED.includes(id)) try { names = readdirSync(dir); } catch { /* deleted folder: the plain room will do */ }
-      described.set(id, { id, name: basename(dir), tags: tagsFor(names) });
+      described.set(id, { id, name: basename(dir), tags: THEMED.includes(id) ? [] : tagsFor(names, languagesIn(dir)) });
     }
     return described.get(id);
   });

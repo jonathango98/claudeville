@@ -1,5 +1,5 @@
 import { createHouse } from './house.js';
-import { filesOf, parseRepo } from './repo.js';
+import { lookInside, parseRepo } from './repo.js';
 import { tagsFor } from './tags.js';
 
 const $ = id => document.getElementById(id);
@@ -15,7 +15,8 @@ async function show(text) {
   $('build').disabled = true;
   $('status').textContent = 'Looking inside';
   try {
-    const tags = tagsFor(await filesOf(repo));
+    const { names, languages } = await lookInside(repo);
+    const tags = tagsFor(names, languages);
     shown = id;
     const session = { key: id, seed: id, name: 'Moving in', project: repo.name, room: id, kind: 'active', mood: 'active', status: 'working' };
     house.update({ loaded: true, sessions: [session], rooms: [{ id, name: repo.name, tags }] });

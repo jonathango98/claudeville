@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyNeeding, newlyOverdue, nextNeeding, parseLimits, roomDir, roomOf, view } from './src/sessions.js';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, languagesIn, listRooms, markFinished, moodOf, newlyNeeding, newlyOverdue, nextNeeding, parseLimits, roomDir, roomOf, view } from './src/sessions.js';
 import { tagsFor } from './src/ui/tags.js';
 import { parseRepo } from './web/repo.js';
 import { appOf } from './src/tabs.js';
@@ -225,6 +228,23 @@ test('only projects with a session get a room, one each, furnished by content', 
   assert.deepEqual(tagsFor(['package.json', 'src']), ['web']);
   assert.deepEqual(tagsFor(['clip.mp4', 'data']), ['video', 'data']);
   assert.deepEqual(['Cargo.toml', 'Dockerfile', 'project.godot', 'pyproject.toml', 'ios', 'README.md'].map(name => tagsFor([name])), [['rust'], ['docker'], ['game'], ['python'], ['phone'], []]);
+});
+
+test('languages decide the main piece, unless the names say what the project is', () => {
+  assert.deepEqual(tagsFor(['README.md'], { GDScript: 86, 'C#': 8 }), ['game']);
+  assert.deepEqual(tagsFor(['Dockerfile', 'go.mod'], { Go: 85, JavaScript: 12, C: 2 }), ['go', 'web', 'docker']);
+  assert.deepEqual(tagsFor(['robot.urdf'], { Python: 1 }), ['robot', 'python']);
+  assert.deepEqual(tagsFor(['pom.xml']), ['java']);
+});
+
+test('languages are counted in subfolders, but not in what was installed or built', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'languages-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  for (const at of ['src/deep', 'node_modules/x', '.git']) mkdirSync(join(dir, at), { recursive: true });
+  for (const file of ['a.rs', 'src/deep/b.RS', 'src/c.py', 'src/notes', 'node_modules/x/d.js', '.git/e.rb']) writeFileSync(join(dir, file), '');
+  assert.deepEqual(languagesIn(dir), { Rust: 2, Python: 1 });
+  assert.ok(Object.values(languagesIn(dir, 1)).length <= 1);
+  assert.deepEqual(languagesIn(join(dir, 'missing')), {});
 });
 
 test('a repo can be a link or owner/name', () => {

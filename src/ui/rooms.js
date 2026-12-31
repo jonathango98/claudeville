@@ -38,18 +38,11 @@ const LOOKS = [
   { color: '#ffd06a', wall: brick('#c98a68', '#6b4030'), floor: concrete('#a39a92'), c: '#7d5638', d: '#4f8f8a' },
   { color: '#7fe0d0', wall: plain('#7fb5b0', '#3f6f6f'), floor: herring('#d3a56a', 7), c: '#fbf6e8', d: '#d6603a' },
 ];
-// What the folder holds decides the main piece: one thing big enough to tell a room by from across the house. It stands on the right, and the first match counts.
+// The main piece for each kind of project: one thing big enough to tell a room by from across the house. It stands on the right, this far along the wall and out from it.
 const CORNERS = {
-  robot: R => R(90, 8, 0, f.assembler),
-  game: R => R(94, 4, 0, f.arcade),
-  rust: R => R(88, 6, 0, f.crabTank),
-  phone: R => R(94, 8, 0, f.bigPhone),
-  video: R => R(94, 6, 0, f.camera),
-  data: R => R(88, 4, 0, f.servers),
-  docker: R => R(88, 5, 0, f.containers),
-  python: R => R(92, 6, 0, f.snake),
-  web: (R, k) => R(87, 8, 0, f.browser, k.d),
-  docs: R => R(92, 6, 0, f.tomes),
+  robot: [90, 8, f.assembler], game: [94, 4, f.arcade], rust: [88, 6, f.crabTank], phone: [94, 8, f.bigPhone], video: [94, 6, f.camera],
+  data: [88, 4, f.servers], docker: [88, 5, f.containers], python: [92, 6, f.snake], web: [87, 8, f.browser], docs: [92, 6, f.tomes],
+  go: [94, 6, f.gopher], java: [92, 4, f.coffeeMachine], ruby: [92, 5, f.gem], cpp: [90, 8, f.chip],
 };
 export const TAGS = Object.keys(CORNERS);
 
@@ -61,12 +54,14 @@ function freshRoom(name, tags = [], sign = name) {
   return { ...k, build({ L, R, F }) {
     const desk = (put, a) => { put(a + 4, 0, 38, f.window, 36, 38, sky); put(a, 3, 0, f.desk, 50, 24, 24, k.c); put(a + 8, 5, 24, f.monitor, tags.includes('data') ? bars() : code(), 26, 17); put(a + 10, 18, 24, f.keyboard); put(a + 14, 32, 0, f.chair, k.d); };
     const sofa = (put, a) => { put(a, 3, 0, f.sofa, 48, k.d, tint(k.d, 1.15)); put(a + 2, 0, 36, f.corkboard, 44, 32, seed); put(a + 2, 0, 74, f.sign, word || 'HELLO', '#fff4d6', tint(k.d, 0.7)); };
-    const small = a => [() => L(a + 1, 5, 0, f.plant, 1.2, k.d, '#5f9a4c', seed), () => L(a, 3, 0, f.cabinet, { w: 20, h: 28, c: k.d, n: 3 }), () => L(a, 3, 0, f.crate)][seed % 3]();
+    const [main = 'docs', second] = tags.filter(tag => CORNERS[tag]);
+    const small = a => (second ? [() => { L(a, 3, 0, f.crate); L(a, 4, 14, f.mini, 0.42, CORNERS[second][2]); }] : [() => L(a + 1, 5, 0, f.plant, 1.2, k.d, '#5f9a4c', seed), () => L(a, 3, 0, f.cabinet, { w: 20, h: 28, c: k.d, n: 3 }), () => L(a, 3, 0, f.crate)]).at(second ? 0 : seed % 3)(); // a toy of what else the project is, or just furniture
     const shelves = a => L(a, 0, 0, f.bookcase, { w: 38, h: 60 + (seed % 3) * 9, c: k.c, rows: [seed, seed + 1, seed + 2] });
     if (chance(seed, 6) > 0.5) { sofa(R, 19); shelves(8); desk(L, 53); small(107); L(117, 0, 66, f.clock, 9); L(131, 4, 0, f.lamp); }
     else { desk(R, 30); L(5, 4, 0, f.lamp); small(24); L(34, 0, 64, f.clock, 9); sofa(L, 53); shelves(106); } // a desk in the corner would keep robots from the shelves
     F(46, 50, 0, f.rug, 66, 60, tint(k.d, 1.1), k.c);
-    CORNERS[TAGS.find(t => tags.includes(t)) ?? 'docs'](R, k);
+    const [along, out, piece] = CORNERS[main];
+    R(along, out, 0, piece, ...(main === 'web' ? [k.d] : []));
     F(122, 122, 0, f.openBox);
   } };
 }

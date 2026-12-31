@@ -192,6 +192,23 @@ export function newlyOverdue(sessions, quiet, now, openKey) {
   return due;
 }
 
+// Mutates `needing` (key -> when it began to need you) and returns sessions to alert you about now.
+export function newlyNeeding(sessions, previous, needing, now, watching) {
+  const needs = sessions.filter(s => kind(s) === 'needs');
+  for (const key of needing.keys()) if (!needs.some(s => s.key === key)) needing.delete(key);
+  const fresh = needs.filter(s => !needing.has(s.key));
+  for (const s of fresh) needing.set(s.key, now);
+  // A new session with no prompt open only waits for its first message.
+  return fresh.filter(s => s.key !== watching && (s.waitingFor || previous.some(p => p.key === s.key)));
+}
+
+// The session that has needed you longest, or the next one after the open one. Those open in another tab come last.
+export function nextNeeding(sessions, needing, openKey) {
+  const all = sessions.filter(s => needing.has(s.key)).sort((a, b) => needing.get(a.key) - needing.get(b.key));
+  const here = all.filter(s => s.id);
+  return here[(here.findIndex(s => s.key === openKey) + 1) % here.length] ?? all[0];
+}
+
 // Mutates `marks` (key -> 'running' or 'finished'). A finished mark stays until the session is watched or runs again.
 export function markFinished(sessions, marks, watching) {
   const live = new Set(sessions.map(s => s.key));
@@ -207,7 +224,7 @@ export function markFinished(sessions, marks, watching) {
 export function view(s, overdue, finished) {
   const k = kind(s);
   const asleep = k === 'waiting' && !s.status;
-  const status = s.state === 'failed' ? s.state : { active: 'working', needs: 'needs you', waiting: asleep ? 'asleep' : finished ? 'finished' : 'idle' }[k];
+  const status = s.state === 'failed' ? s.state : { active: 'working', needs: s.waitingFor ?? 'needs you', waiting: asleep ? 'asleep' : finished ? 'finished' : 'idle' }[k];
   const dir = projectDir(s);
   return {
     key: s.key,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyOverdue, parseLimits, roomDir, roomOf, tagsFor, view } from './src/sessions.js';
+import { IDLE_MIN, SLEEP_MIN, canSleep, HOME, cleanSettings, config, configure, envFor, inWork, kind, listRooms, markFinished, moodOf, newlyNeeding, newlyOverdue, nextNeeding, parseLimits, roomDir, roomOf, tagsFor, view } from './src/sessions.js';
 import { rowsFor } from './src/ui/limits.js';
 import { clearOf, middle, render, route } from './src/ui/iso.js';
 import { ROOM, TAGS, THEMED, build, frame, layout, move, raise } from './src/ui/rooms.js';
@@ -50,6 +50,39 @@ test('idle alert fires once per quiet stretch, never for the watched or an exite
   assert.deepEqual(at(20, [{ ...a, status: 'busy' }]), []);
   assert.deepEqual(at(21), []);
   assert.deepEqual(at(21 + IDLE_MIN), ['a']);
+});
+
+test('a session that starts to need you alerts at once, one time', () => {
+  const needing = new Map();
+  let before = [];
+  const at = (list, watching) => {
+    const due = newlyNeeding(list, before, needing, 0, watching).map(s => s.key);
+    before = list;
+    return due;
+  };
+  const busy = make('a', { status: 'busy' });
+  const asks = make('a', { status: 'waiting', waitingFor: 'permission prompt' });
+  assert.deepEqual(at([busy]), []);
+  assert.deepEqual(at([asks]), ['a']);
+  assert.deepEqual(at([asks]), []);
+  at([busy]);
+  assert.deepEqual(at([make('a', { state: 'blocked' })]), ['a'], 'blocked with no prompt open');
+  at([busy]);
+  assert.deepEqual(at([asks], 'a'), [], 'you are watching');
+  assert.deepEqual(at([asks]), [], 'and saw it before you left');
+  assert.deepEqual(at([asks, make('new', { state: 'blocked' })]), [], 'waits for its first message');
+  assert.deepEqual(at([asks, make('late', { status: 'waiting', waitingFor: 'input needed' })]), ['late'], 'asked before it was first seen');
+  assert.equal(view(asks).status, 'permission prompt');
+});
+
+test('next goes from the longest wait to the shortest, then around again', () => {
+  const all = ['c', 'a', 'b'].map(key => make(key, { id: key }));
+  const tab = make('tab'); // open in another tab
+  const needing = new Map([['tab', 0], ['a', 1], ['b', 2], ['c', 3]]);
+  const from = (openKey, list = [...all, tab]) => nextNeeding(list, needing, openKey)?.key;
+  assert.deepEqual([undefined, 'a', 'b', 'c', 'other'].map(key => from(key)), ['a', 'b', 'c', 'a', 'a']);
+  assert.equal(from(undefined, [tab]), 'tab');
+  assert.equal(from(undefined, [make('idle')]), undefined);
 });
 
 test('only a session that is surely idle goes to sleep', () => {

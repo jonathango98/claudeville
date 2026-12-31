@@ -295,9 +295,9 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
 
   const short = (text, most = 22) => (text.length <= most ? text : text.slice(0, most - 1) + '…');
   const lit = s => [focusKey, hoverKey].includes(s.key) || s.key === openKey;
-  // A name stays on one line while it fits, then splits near its middle, and is cut only past two full lines. An overdue status gets its own line.
-  function wrap({ name, overdue, status }) {
-    if (overdue) return [short(name, LINE), status];
+  // A name stays on one line while it fits, then splits near its middle, and is cut only past two full lines. What it needs from you, or an overdue status, gets its own line.
+  function wrap({ name, overdue, kind, status }) {
+    if (overdue || kind === 'needs') return [short(name, LINE), status];
     if (name.length <= LINE) return [name];
     const spaces = [...name.matchAll(/ /g)].map(m => m.index).filter(i => i <= LINE);
     const middle = Math.min(name.length / 2, LINE);

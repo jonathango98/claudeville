@@ -2,9 +2,9 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { BrowserWindow, Menu, Notification, app, dialog, ipcMain, shell } from 'electron';
+import { BrowserWindow, Menu, Notification, app, dialog, globalShortcut, ipcMain, shell } from 'electron';
 import pty from 'node-pty';
-import { HOME, IDLE_MIN, NO_CLAUDE, SLEEP_MIN, canSleep, cleanSettings, config, configure, envFor, inWork, kind, listProcesses, listRooms, listSessions, markFinished, newlyOverdue, projectDir, readLimits, removeSession, roomDir, stopSession, view } from './sessions.js';
+import { HOME, IDLE_MIN, NO_CLAUDE, SLEEP_MIN, canSleep, cleanSettings, config, configure, envFor, inWork, kind, listProcesses, listRooms, listSessions, markFinished, newlyNeeding, newlyOverdue, nextNeeding, projectDir, readLimits, removeSession, roomDir, stopSession, view } from './sessions.js';
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -28,6 +28,8 @@ let term;
 let size = { cols: 100, rows: 30 };
 let quitting = false;
 const quiet = new Map();
+const needing = new Map();
+const NEXT = 'Ctrl+Alt+J'; // works from any app
 const stopping = new Map(); // key -> the stop in progress
 const stuck = new Set(); // keys that failed to stop and haven't run since
 // Kept on disk, so a restart doesn't forget what you haven't checked.
@@ -87,6 +89,7 @@ function say(text) {
 let refreshing;
 function refresh() {
   return (refreshing ??= listSessions(sessions).then(result => {
+    const [previous, first] = [sessions, !loaded];
     sessions = result.sessions;
     loaded = true;
     if (result.error) message = result.error;
@@ -94,7 +97,9 @@ function refresh() {
     const watching = win?.isFocused() ? openKey : undefined;
     if (!result.error) { markFinished(sessions, marks, watching); saveMarks(); } // a failed listing misses sessions
     const due = newlyOverdue(sessions, quiet, Date.now(), watching);
-    if (due.length) notify(due);
+    if (due.length) notify(`Quiet for ${IDLE_MIN}+ min`, due);
+    const asking = newlyNeeding(sessions, previous, needing, Date.now(), watching);
+    if (asking.length && !first) notify('Needs you', asking); // at launch, the house shows them
     push();
     for (const s of sessions) if (kind(s) !== 'waiting') stuck.delete(s.key);
     if (!result.error && settings.sleep) sleeping ??= sleepIdle().catch(e => console.error(e)).finally(() => (sleeping = undefined));
@@ -128,10 +133,10 @@ function refreshLimits() {
   if (win.isVisible()) reading ??= readLimits().then(now => { limits = now; push(); }).finally(() => (reading = undefined));
 }
 
-function notify(due) {
+function notify(title, due) {
   const n = new Notification({
-    title: `Quiet for ${IDLE_MIN}+ min`,
-    body: due.map(s => `${nameOf(s)} (${view(s).project})`).join(', '),
+    title,
+    body: due.map(s => `${nameOf(s)} (${view(s).project})${s.waitingFor ? `: ${s.waitingFor}` : ''}`).join(', '),
   });
   n.on('click', () => { showWindow(); open(due[0].key); });
   n.show();
@@ -186,6 +191,12 @@ async function finish(running) {
   if (code === 0) closePanel();
   else { panel = 'ended'; say(`Claude exited with code ${code}`); } // keep its last output readable
   refresh();
+}
+
+function openNext() {
+  showWindow();
+  const s = nextNeeding(sessions, needing, openKey);
+  if (s) open(s.key);
 }
 
 // Starts in a room's project, or asks for a folder.
@@ -347,12 +358,13 @@ app.whenReady().then(() => {
       { type: 'separator' },
       { role: 'quit' },
     ] },
-    { label: 'Session', submenu: [{ label: 'New', accelerator: 'Cmd+N', click: () => { showWindow(); start(); } }] },
+    { label: 'Session', submenu: [{ label: 'New', accelerator: 'Cmd+N', click: () => { showWindow(); start(); } }, { label: 'Next', accelerator: NEXT, click: openNext }] },
     { role: 'editMenu' },
     { role: 'windowMenu' },
   ]));
   createWindow();
-  setInterval(() => { if (win.isFocused()) refresh(); }, 4000);
+  if (!globalShortcut.register(NEXT, openNext)) console.error(`${NEXT} is taken by another app`); // the menu still works
+  setInterval(() => { if (win.isFocused() || sessions.some(s => kind(s) === 'active')) refresh(); }, 4000); // a working session can need you any moment
   setInterval(() => { if (!win.isFocused()) refresh(); }, 15_000);
   refreshLimits();
   setInterval(refreshLimits, 5 * 60_000);

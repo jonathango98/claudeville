@@ -8,7 +8,7 @@ See all your Claude Code sessions in one place, as robots in a house. Each proje
 
 - **Live status:** see which sessions are working, idle, or waiting for you.
 - **Built-in terminal:** click a robot to open its conversation.
-- **Alerts:** get a notification when a session has been quiet for 10 minutes. The Dock icon counts the ones that need you.
+- **Alerts:** get a notification when a session needs you, with the reason, and when one has been quiet for 10 minutes. The Dock icon counts the ones that need you.
 - **Usage meter:** keep an eye on your Claude usage limits.
 - **Automatic rooms:** each project gets a furnished room based on the files in it.
 
@@ -36,6 +36,7 @@ Keep the app in `dist` so it can rebuild itself after an update. For quick acces
 | --- | --- |
 | Start a session | Click **New** and pick a folder |
 | Open a session | Click its robot |
+| Open the session that has needed you longest | Press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>J</kbd> in any app. Press again for the next one. |
 | Rename a session | Double-click its name in the list beside an open conversation |
 | Move a room | Drag it |
 | End a session | Right-click its robot |

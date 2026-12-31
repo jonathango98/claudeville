@@ -53,11 +53,11 @@ const CORNERS = {
 };
 export const TAGS = Object.keys(CORNERS);
 
-function freshRoom(name, tags = []) {
+function freshRoom(name, tags = [], sign = name) {
   const seed = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
   const k = pick(LOOKS, seed, 3);
   const sky = pick(['garden', 'city', 'hills'], seed, 1);
-  const word = name.replace(/[^a-z0-9]/gi, ' ').trim().split(' ')[0].toUpperCase().slice(0, 9);
+  const word = sign.replace(/[^a-z0-9]/gi, ' ').trim().split(' ')[0].toUpperCase().slice(0, 9);
   return { ...k, build({ L, R, F }) {
     const flip = chance(seed, 6) > 0.5;
     const [A, B] = flip ? [L, R] : [R, L];
@@ -71,8 +71,9 @@ function freshRoom(name, tags = []) {
   } };
 }
 
-export function build(id, name, tags) {
-  const theme = THEMES[id] ?? freshRoom(name, tags);
+// `sign` is what the wall says in a room nobody designed: the project's name if not given.
+export function build(id, name, tags, sign) {
+  const theme = THEMES[id] ?? freshRoom(name, tags, sign);
   const Z = 92;
   const s = scene({ Z, wall: onWall(theme.wall(Z)), floor: onFloor(theme.floor) });
   theme.build({

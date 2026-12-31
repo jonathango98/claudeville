@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 import { BrowserWindow, Menu, Notification, app, dialog, globalShortcut, ipcMain, shell } from 'electron';
 import pty from 'node-pty';
@@ -347,6 +347,18 @@ ipcMain.on('resize', (_, cols, rows) => {
 ipcMain.on('link', (_, url) => { if (text(url) && /^https?:\/\//i.test(url)) shell.openExternal(url); });
 ipcMain.on('menu', (_, key) => {
   if (find(key)) Menu.buildFromTemplate([{ label: 'Open', click: () => open(key) }, { label: 'End session', click: () => remove(key) }]).popup({ window: win });
+});
+
+ipcMain.on('roomMenu', (_, room) => {
+  if (!listRooms(sessions).some(r => r.id === room)) return;
+  const postcard = named => () => send('postcard', { room, named });
+  Menu.buildFromTemplate([{ label: 'Postcard', click: postcard(false) }, { label: 'Postcard with name', click: postcard(true) }]).popup({ window: win });
+});
+ipcMain.on('savePostcard', async (_, png) => {
+  if (!(png instanceof Uint8Array)) return;
+  const { filePath } = await dialog.showSaveDialog(win, { defaultPath: join(app.getPath('pictures'), 'postcard.png'), filters: [{ name: 'PNG', extensions: ['png'] }] });
+  if (!filePath) return;
+  try { writeFileSync(filePath, png); say(`Saved ${basename(filePath)}`); } catch (e) { say(`Could not save the postcard: ${e.message}`); }
 });
 
 app.on('second-instance', reopen);

@@ -1,5 +1,5 @@
 import { FOLK_TICK_MS, eachFolkRect, eachGlyphRect, folkColors, folkFrame, folkTraits, folkWalkFrame } from '../../node_modules/robofolks/src/core.js';
-import { SPACE, clearOf, middle, play, rgb, route } from './iso.js';
+import { SPACE, clearOf, middle, play, render, rgb, route } from './iso.js';
 import { ROOM, build, colorOf, frame, layout, move, nearest, places, raise } from './rooms.js';
 
 const DOT = { needs: '#ff4d42', active: '#ffd42e', waiting: '#dfe8ee' };
@@ -37,7 +37,7 @@ for (let y = 0; y < 21; y++) for (let x = 0; x < 17; x++) {
   g.fillRect(x, y, 1, 1);
 }
 
-export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) {
+export function createHouse(canvas, { onPick, onMenu, onRoomMenu, onMove, onRoom, onZoom }) {
   const g = canvas.getContext('2d');
   const rooms = new Map();
   const actors = new Map();
@@ -527,7 +527,7 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
   });
   canvas.addEventListener('pointercancel', () => (drag = undefined));
   canvas.addEventListener('pointerleave', () => (hoverKey = undefined));
-  canvas.addEventListener('contextmenu', e => { const key = hit(e); if (key) onMenu(key); });
+  canvas.addEventListener('contextmenu', e => { const key = hit(e); if (key) return onMenu(key); const room = roomAt(e.offsetX, e.offsetY); if (room) onRoomMenu(room.id); });
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const now = view ?? cam;
@@ -576,6 +576,27 @@ export function createHouse(canvas, { onPick, onMenu, onMove, onRoom, onZoom }) 
     cover(height) { low = height; calm = false; },
     fit() { steer(undefined); },
     visit(id) { steer(undefined, id); },
+    // A framed picture of a room and its robots. Without a name, nothing on it says which project it is, unless a room you designed does.
+    postcard(id, named) {
+      const { name, tags, art: { w: aw, h: ah } } = rooms.get(id);
+      const { shapes } = build(id, name, tags, named ? name : '');
+      const art = render(build(id, name, tags, named ? name : ''));
+      const copy = { id, art, shapes, born: -BUILD * 2, bright: 1, now: new ImageData(aw, ah), flat: sheet(aw, ah), big: sheet(aw * SHARP, ah * SHARP) };
+      const lit = crew(copy).map(s => ({ ...s, finished: true })); // as if everyone were in, with the lights on
+      compose(copy, lit, Math.floor(last / FOLK_TICK_MS), clock, 0);
+      const [edge, foot] = [36, 84];
+      const card = sheet(copy.big.width + edge * 4, copy.big.height + edge * 3 + foot);
+      const c = card.getContext('2d');
+      c.fillStyle = '#fbf6e8'; c.fillRect(0, 0, card.width, card.height);
+      c.fillStyle = '#37353d'; c.fillRect(edge, edge, card.width - edge * 2, copy.big.height + edge);
+      c.drawImage(copy.big, edge * 2, edge * 1.5);
+      c.fillStyle = INK; c.textBaseline = 'middle';
+      c.font = '700 34px system-ui';
+      if (named) c.fillText(short(name, 30), edge, card.height - foot / 2 - edge / 4);
+      c.textAlign = 'right'; c.font = '600 26px system-ui';
+      c.fillText('Claudeville', card.width - edge, card.height - foot / 2 - edge / 4);
+      return card;
+    },
     where: key => targets.findLast(r => r.key === key),
     rooms,
   };

@@ -40,6 +40,7 @@ Keep the app in `dist` so it can rebuild itself after an update. For quick acces
 | Open the session that has needed you longest | Press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>J</kbd> in any app. Press again for the next one. |
 | Rename a session | Double-click its name in the list beside an open conversation |
 | Move a room | Drag it |
+| Save a picture of a room | Right-click the room, then choose **Postcard**. Names stay off it unless you choose **Postcard with name**. A room you designed keeps what you wrote in it. |
 | End a session | Right-click its robot |
 
 Sessions running in a terminal also appear. Clicking one shows its tab in Terminal or iTerm2, and brings any other app to the front. The first time, macOS asks you to allow it. Sessions inside tmux can't be found this way. To move a session into Claudeville, type `/bg` in its terminal.

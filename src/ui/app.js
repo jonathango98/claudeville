@@ -43,6 +43,7 @@ let zoomed; // the room filling the view
 const house = createHouse($('canvas'), {
   onPick: village.open,
   onMenu: village.menu,
+  onRoomMenu: village.roomMenu,
   onMove: moved => { $('fit').hidden = !moved; },
   onRoom: () => { if (state.panel !== 'none') village.close(); },
   onZoom: room => { zoomed = room; $('add').hidden = !room; },
@@ -160,6 +161,7 @@ function cover() {
 }
 new ResizeObserver(cover).observe($('list'));
 
+village.onPostcard(({ room, named }) => house.postcard(room, named).toBlob(async blob => village.savePostcard(new Uint8Array(await blob.arrayBuffer()))));
 village.onClear(() => term.reset());
 village.onOutput(data => term.write(data));
 village.onState(next => {

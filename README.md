@@ -1,17 +1,18 @@
 # Claudeville
 
-See all your Claude Code sessions in one place, as robots in a house. Each project is a room, and each robot is a session.
+**Know which Claude Code session is waiting for you.** Every session is a robot. Every project is a room. Free, open source, for Mac.
 
-![Five project rooms with robots working, resting, and asking for help](docs/screenshot.png)
+![An alert arrives while you are in another app. One shortcut opens the robot that needs you, you answer, and it goes back to work.](docs/loop.gif)
 
-## Features
+- **It tells you why.** An alert arrives within seconds, with the reason, such as a permission prompt or a question. You also hear about a session that has been quiet for 10 minutes.
+- **One key takes you there.** <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>J</kbd> in any app opens the session that has waited longest. Press it again for the next one.
+- **Your terminal stays yours.** Click a robot to jump to its own Terminal or iTerm2 tab. Background sessions open inside the app.
+- **Always in sight.** A robot in the menu bar shows how many sessions need you, and so does the Dock icon.
+- **Rooms that know your project.** A game gets an arcade cabinet, a Rust project a crab tank, a robot project an assembly arm.
 
-- **Live status:** see which sessions are working, idle, or waiting for you.
-- **Built-in terminal:** click a robot to open its conversation.
-- **Alerts:** get a notification when a session needs you, with the reason, and when one has been quiet for 10 minutes. The Dock icon counts the ones that need you.
-- **Menu bar:** a small robot shows how many sessions need you. Click it to open any of them.
-- **Usage meter:** keep an eye on your Claude usage limits.
-- **Automatic rooms:** each project gets a furnished room based on the files in it.
+![Five project rooms, each with its own main piece and a robot at work or asleep](docs/screenshot.png)
+
+[Install](#install) · [Usage](#usage) · [What it touches](#what-it-touches) · [Settings](#settings)
 
 ## Requirements
 
@@ -35,6 +36,7 @@ Keep the app in `dist` so it can rebuild itself after an update. For quick acces
 
 | To | Do this |
 | --- | --- |
+| Look around first | With no sessions, a demo house appears. Click the red room. |
 | Start a session | Click **New** and pick a folder |
 | Open a session | Click its robot |
 | Open the session that has needed you longest | Press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>J</kbd> in any app. Press again for the next one. |
@@ -44,6 +46,14 @@ Keep the app in `dist` so it can rebuild itself after an update. For quick acces
 | End a session | Right-click its robot |
 
 Sessions running in a terminal also appear. Clicking one shows its tab in Terminal or iTerm2, and brings any other app to the front. The first time, macOS asks you to allow it. Sessions inside tmux can't be found this way. To move a session into Claudeville, type `/bg` in its terminal.
+
+## What it touches
+
+| | |
+| --- | --- |
+| **Reads** | The session list and usage limits from your own `claude` command, the programs running on your Mac (to find a session's tab), and the names of the files at the top of each project. |
+| **Sends** | Nothing of its own. Claude Code talks to Anthropic as usual, and Homebrew downloads Claude updates if you turn that on. |
+| **Never** | Reads your login, approves anything for you, or collects statistics. |
 
 ## Settings
 
@@ -85,6 +95,7 @@ npm run preview -- room.png my-project
 | `npm start` | Runs the app without building it |
 | `npm test` | Runs the tests |
 | `npm run app` | Builds the app into `dist` |
+| `npm run web` | Builds the website into `dist/web`, from `web` and the app's own rooms |
 
 ## License
 

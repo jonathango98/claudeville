@@ -1,6 +1,7 @@
 import { FitAddon } from '../../node_modules/@xterm/addon-fit/lib/addon-fit.mjs';
 import { WebLinksAddon } from '../../node_modules/@xterm/addon-web-links/lib/addon-web-links.mjs';
 import { Terminal } from '../../node_modules/@xterm/xterm/lib/xterm.mjs';
+import { createDemo } from './demo.js';
 import { createHouse } from './house.js';
 import { drawLimits } from './limits.js';
 
@@ -40,13 +41,14 @@ term.parser.registerOscHandler(52, data => {
 new ResizeObserver(() => { if (!$('panel').hidden) fit.fit(); }).observe($('term'));
 
 let zoomed; // the room filling the view
+let demo; // the pretend house, while there are no sessions
 const house = createHouse($('canvas'), {
-  onPick: village.open,
+  onPick: key => (demo ? demo.pick(key) : village.open(key)),
   onMenu: village.menu,
   onRoomMenu: village.roomMenu,
   onMove: moved => { $('fit').hidden = !moved; },
   onRoom: () => { if (state.panel !== 'none') village.close(); },
-  onZoom: room => { zoomed = room; $('add').hidden = !room; },
+  onZoom: room => { zoomed = room; $('add').hidden = !room || Boolean(demo); },
 });
 
 $('new').onclick = () => village.start();
@@ -167,10 +169,12 @@ village.onOutput(data => term.write(data));
 village.onState(next => {
   const changed = next.openKey !== state.openKey || next.panel !== state.panel;
   state = next;
+  const empty = state.loaded && !state.sessions.length;
+  if (empty) demo ??= createDemo({ house, root: $('land') });
+  else if (demo) { demo.stop(); demo = undefined; }
   const n = kind => state.sessions.filter(s => s.kind === kind).length;
-  $('counts').textContent = state.loaded ? `${n('needs')} need you · ${n('active')} working · ${n('waiting')} idle` : '';
-  $('empty').hidden = state.sessions.length > 0;
-  $('empty').textContent = state.loaded ? 'No sessions' : 'Loading';
+  $('counts').textContent = demo ? 'Demo' : state.loaded ? `${n('needs')} need you · ${n('active')} working · ${n('waiting')} idle` : '';
+  $('empty').hidden = state.loaded;
   $('message').hidden = !state.message;
   $('message').textContent = state.message;
   drawLimits($('limits'), state.limits);
@@ -182,7 +186,7 @@ village.onState(next => {
   list(state.sessions, state.rooms);
   $('list').classList.toggle('shown', state.panel !== 'none');
   cover();
-  house.update(state);
+  if (!demo) house.update(state);
   if (changed && state.panel !== 'none') { fit.fit(); if (!renaming) term.focus(); }
 });
 village.ready();

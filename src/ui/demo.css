@@ -1,0 +1,7 @@
+.ask { position: absolute; left: 50%; bottom: 24px; translate: -50% 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; width: min(420px, calc(100% - 32px)); padding: 16px 18px 18px; color: #ebdbb2; background: #1d2021; border: 2px solid #1e141a; border-radius: 8px; font: 14px/1.5 Menlo, ui-monospace, monospace; }
+.ask p { width: 100%; margin: 0; }
+.ask .who { color: #bdae93; }
+.ask .says { margin-bottom: 8px; color: #ffffff; }
+.ask button { padding: 6px 14px; font: 650 14px/1.4 system-ui, sans-serif; color: #1e141a; background: #ffd42e; border: 2px solid #1e141a; border-radius: 6px; cursor: pointer; }
+.ask button:hover { background: #ffe36e; }
+.ask button:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }

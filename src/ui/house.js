@@ -37,7 +37,7 @@ for (let y = 0; y < 21; y++) for (let x = 0; x < 17; x++) {
   g.fillRect(x, y, 1, 1);
 }
 
-export function createHouse(canvas, { onPick, onMenu, onRoomMenu, onMove, onRoom, onZoom }) {
+export function createHouse(canvas, { onPick, onMenu, onRoomMenu, onMove, onRoom, onZoom, fixed = false }) { // `fixed` keeps the camera and the rooms where they are, for a web page
   const g = canvas.getContext('2d');
   const rooms = new Map();
   const actors = new Map();
@@ -500,7 +500,7 @@ export function createHouse(canvas, { onPick, onMenu, onRoomMenu, onMove, onRoom
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', e => {
-    if (drag) {
+    if (drag && !fixed) {
       const [dx, dy] = [e.offsetX - drag.x, e.offsetY - drag.y];
       if (Math.hypot(dx, dy) > 4) drag.far = true;
       if (drag.far && drag.room) Object.assign(drag, { dx: (e.offsetX - cam.x) / cam.k - (drag.x - drag.cam.x) / drag.cam.k, dy: (e.offsetY - cam.y) / cam.k - (drag.y - drag.cam.y) / drag.cam.k });
@@ -523,12 +523,12 @@ export function createHouse(canvas, { onPick, onMenu, onRoomMenu, onMove, onRoom
     const key = hit(e);
     if (key) return onPick(key);
     const room = roomAt(e.offsetX, e.offsetY);
-    if (room) { steer(undefined, room.id); onRoom(); }
+    if (room) { if (!fixed) steer(undefined, room.id); onRoom(room.id); }
   });
   canvas.addEventListener('pointercancel', () => (drag = undefined));
   canvas.addEventListener('pointerleave', () => (hoverKey = undefined));
   canvas.addEventListener('contextmenu', e => { const key = hit(e); if (key) return onMenu(key); const room = roomAt(e.offsetX, e.offsetY); if (room) onRoomMenu(room.id); });
-  canvas.addEventListener('wheel', e => {
+  if (!fixed) canvas.addEventListener('wheel', e => {
     e.preventDefault();
     const now = view ?? cam;
     if (e.ctrlKey || e.metaKey) { // pinch, or Command and scroll

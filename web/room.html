@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build your project’s room: Claudeville</title>
+<meta name="description" content="Paste a public GitHub repo and watch it become a room.">
+<meta property="og:image" content="house.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="builder">
+<header class="top">
+  <a class="name" href="./">Claudeville</a>
+  <a href="room.html" aria-current="page">Build your room</a>
+  <a href="https://github.com/jonathango98/claudeville">GitHub</a>
+</header>
+<main>
+  <div class="lead">
+  <section class="repo">
+    <h1>Turn a repo into a room.</h1>
+    <form id="form">
+      <label for="repo">Public GitHub repo</label>
+      <input id="repo" name="repo" placeholder="rust-lang/mdBook" required spellcheck="false" autocapitalize="off">
+      <button class="button" id="build">Build it</button>
+    </form>
+    <p id="status" role="status"></p>
+    <div class="actions" id="share" hidden>
+      <button class="button plain" id="save" type="button">Save postcard</button>
+      <button class="button plain" id="link" type="button">Copy link</button>
+      <a class="button" href="https://github.com/jonathango98/claudeville#install">Get it for Mac</a>
+    </div>
+  </section>
+  <section class="stage"><canvas id="canvas" aria-hidden="true"></canvas></section>
+  </div>
+</main>
+<footer><p>Your browser asks GitHub for the file names. Claudeville is unofficial, not made or endorsed by Anthropic.</p></footer>
+<script type="module" src="room.js"></script>
+</body>
+</html>

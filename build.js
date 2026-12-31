@@ -40,7 +40,7 @@ const [made] = await packager({
   dir: import.meta.dirname, out: join(dist, 'new'), overwrite: true, asar: false,
   name: 'Claudeville', appBundleId: 'local.claudeville', icon: join(tmp, 'icon.icns'),
   extendInfo: { NSAppleEventsUsageDescription: 'Shows the terminal tab a session runs in.' },
-  ignore: [/^\/dist/, /^\/\.(old|claude|serena|github)/, /\.test\.js$/, /^\/(build|preview)\.js$/, /^\/docs/, /^\/node_modules\/node-pty\/(prebuilds\/win32|third_party|deps|src)/],
+  ignore: [/^\/dist/, /^\/\.(old|claude|serena|github)/, /\.test\.js$/, /^\/(build|preview|web)\.js$/, /^\/(docs|web)$/, /^\/node_modules\/node-pty\/(prebuilds\/win32|third_party|deps|src)/],
 });
 // Signed for this Mac only: packaging changes the bundle, and macOS refuses to run it with a stale signature.
 execFileSync('codesign', ['--force', '--deep', '--sign', '-', join(made, 'Claudeville.app')], { stdio: 'inherit' });

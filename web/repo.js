@@ -1,0 +1,15 @@
+// The owner and name in a GitHub link or in "owner/name".
+export function parseRepo(text) {
+  const [, owner, name] = text.trim().match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/)?([a-z\d](?:[a-z\d-]{0,38}))\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i) ?? [];
+  return name && !/^\.+$/.test(name) ? { owner, name } : undefined;
+}
+
+// The names at the top of a public repo, or an error that says what to do.
+export async function filesOf({ owner, name }) {
+  let answer;
+  try { answer = await fetch(`https://api.github.com/repos/${owner}/${name}/contents/`); } catch { throw new Error('Could not reach GitHub. Check your connection and try again.'); }
+  if (answer.status === 404) throw new Error(`No public repo at ${owner}/${name}. Check the spelling.`);
+  if ([403, 429].includes(answer.status)) throw new Error('GitHub allows only so many lookups an hour. Try again later.');
+  if (!answer.ok) throw new Error(`GitHub had a problem (${answer.status}). Try again in a minute.`);
+  return (await answer.json()).map(file => file.name);
+}

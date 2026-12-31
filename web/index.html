@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claudeville: know which Claude Code session is waiting for you</title>
+<meta name="description" content="Every session is a robot. Every project is a room. A free Mac app for Claude Code.">
+<meta property="og:title" content="Know which Claude Code session is waiting for you">
+<meta property="og:description" content="Every session is a robot. Every project is a room.">
+<meta property="og:image" content="house.png">
+<link rel="stylesheet" href="demo.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top">
+  <a class="name" href="./">Claudeville</a>
+  <a href="room.html">Build your room</a>
+  <a href="https://github.com/jonathango98/claudeville">GitHub</a>
+</header>
+<main>
+  <div class="lead">
+  <section class="hero">
+    <h1>Know which Claude Code session is waiting for you.</h1>
+    <p>Every session is a robot. Every project is a room. When a room turns red, a robot needs you.</p>
+    <p class="actions"><a class="button" href="https://github.com/jonathango98/claudeville#install">Get it for Mac</a> <span>Free and open source</span></p>
+  </section>
+  <section class="stage" id="stage" aria-label="Demo house">
+    <canvas id="canvas" aria-hidden="true"></canvas>
+    <button id="next" type="button" disabled><kbd>⌃</kbd><kbd>⌥</kbd><kbd>J</kbd> <span id="hint" role="status">All working</span></button>
+  </section>
+  </div>
+  <section class="facts">
+    <div>
+      <h2>It tells you why</h2>
+      <p>An alert arrives within seconds, with the reason, such as a permission prompt or a question. The robot shows it too.</p>
+    </div>
+    <div>
+      <h2>One key takes you there</h2>
+      <p>Press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>J</kbd> in any app to open the session that has waited longest. Press it again for the next one.</p>
+    </div>
+    <div>
+      <h2>Your terminal stays yours</h2>
+      <p>Clicking a robot brings its own Terminal or iTerm2 tab to the front. Sessions in the background open inside the app.</p>
+    </div>
+  </section>
+  <section class="repo">
+    <h2>What would your project’s room look like?</h2>
+    <form action="room.html">
+      <label for="repo">Public GitHub repo</label>
+      <input id="repo" name="repo" placeholder="rust-lang/mdBook" required spellcheck="false" autocapitalize="off">
+      <button class="button">Build it</button>
+    </form>
+  </section>
+  <section class="touches">
+    <h2>What it touches</h2>
+    <dl>
+      <dt>Reads</dt><dd>The session list from your own <code>claude</code> command, your usage limits, the programs running on your Mac (to find a session’s tab), and the names of the files at the top of each project.</dd>
+      <dt>Sends</dt><dd>Nothing of its own. Claude Code talks to Anthropic as usual, and Homebrew downloads Claude updates if you turn that on.</dd>
+      <dt>Never</dt><dd>Never reads your login, never approves anything for you, never collects statistics.</dd>
+    </dl>
+  </section>
+</main>
+<footer>
+  <p>Claudeville is an unofficial project. It is not made or endorsed by Anthropic.</p>
+</footer>
+<script type="module" src="home.js"></script>
+</body>
+</html>
